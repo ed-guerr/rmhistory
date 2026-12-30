@@ -1,0 +1,7 @@
+<RCC>
+    <qresource>
+        <file>qml/History.qml</file>
+        <file>qml/History.js</file>
+        <file>qml/DocRow.qml</file>
+    </qresource>
+</RCC>

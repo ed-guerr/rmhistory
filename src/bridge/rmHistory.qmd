@@ -1,0 +1,68 @@
+; rm-history bridge for reMarkable 3.29.1
+; - a History button in the library's dock, which opens the History app (AppLoad)
+; - opens a document at a given page when the app asks, over xovi-message-broker:
+;     echo 'urmHistoryOpen:<document id>,<page index>' > /run/xovi-mb
+; Written in readable form; tools/qmd.py hashes the bracketed names for the device.
+; The dock button follows the pattern of alefaraci's dockButtons.qmd (GPL-3.0-only).
+; SPDX-License-Identifier: GPL-3.0-only
+
+AFFECT [[/qt/qml/xofm/libs/homescreen/qml/CreateMenu.qml]]
+	TRAVERSE [[Item]]#[[root]]
+		LOCATE BEFORE ALL
+		INSERT {
+			signal rmHistoryClicked
+		}
+
+		TRAVERSE [[Rectangle]]#[[primaryContainer]] > [[RowLayout]]#[[primaryLayout]]
+			LOCATE AFTER ALL
+			INSERT {
+				Action {
+					id: rmHistoryButton
+					Layout.alignment: Qt.AlignHCenter
+					Layout.fillHeight: true
+					Layout.minimumWidth: height
+
+					currentView: root.view
+					popupOverlay: root.popupOverlay
+					createMenu: root
+					supportedViews: ["myfiles", "filter", "notebook-filter"]
+					onActionClicked: root.rmHistoryClicked()
+					visible: rmHistoryButton.supportedViews.includes(root.view)
+					iconSource: "qrc:/ark/icons/clock"
+				}
+			}
+		END TRAVERSE
+	END TRAVERSE
+END AFFECT
+
+AFFECT [[/qml/device/view/navigator/Navigator.qml]]
+	IMPORT net.asivery.XoviMessageBroker [[2.0]]
+	IMPORT net.asivery.AppLoad [[1.0]]
+
+	TRAVERSE [[FocusScope]]#[[root]] > [[HomeScreen.CreateMenu]]#[[createMenu]]
+		LOCATE AFTER ALL
+		INSERT {
+			onRmHistoryClicked: { AppLoadLauncher.launchApplication("rm-history", [], {}, false) }
+		}
+	END TRAVERSE
+
+	TRAVERSE [[FocusScope]]#[[root]]
+		LOCATE AFTER ALL
+		INSERT {
+			XoviMessageBroker {
+				id: rmHistoryBroker
+				listeningFor: ["rmHistoryOpen"]
+
+				function onSignalReceived(sgn, message) {
+					const comma = message.lastIndexOf(",");
+					const docId = comma < 0 ? message : message.substring(0, comma);
+					const page = comma < 0 ? -1 : parseInt(message.substring(comma + 1));
+					if (!docId) return "error: no document";
+					if (page >= 0) LibraryController.setLastOpenedPage(docId, page);
+					root.explorer.open(docId);
+					return "ok";
+				}
+			}
+		}
+	END TRAVERSE
+END AFFECT

@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Build every package, install them on the Move with vellum, and restart the
+# reMarkable interface when the History view changed.
+#
+#   ./deploy              build, install, restart if needed
+#   ./deploy --build      build only (packages land in dist/)
+#   ./deploy --no-restart install without restarting the interface
+#
+# Device: root@10.11.99.1 (USB) unless RM_HOST is set. Needs Docker and an
+# SSH key the Move accepts.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+HOST=${RM_HOST:-root@10.11.99.1}
+CACHE=${RM_HISTORY_CACHE:-$HOME/Library/Caches/rm-history}
+IMAGE=rm-history-builder
+DIST=$HERE/dist
+BUILD_ONLY=0
+RESTART=1
+for arg in "$@"; do
+	case $arg in
+	--build) BUILD_ONLY=1 ;;
+	--no-restart) RESTART=0 ;;
+	*) echo "unknown option: $arg" >&2; exit 2 ;;
+	esac
+done
+
+ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=5 "$HOST" "$@"; }
+step() { printf '\n== %s\n' "$*"; }
+
+mkdir -p "$CACHE/keys" "$CACHE/bridge" "$DIST"
+
+# The bridge mod is written against one reMarkable version: names inside it
+# are hashed with that version's table, copied from the device.
+if [ "$BUILD_ONLY" = 0 ]; then
+	step "device"
+	OSVER=$(ssh_ "sed -n 's/^IMG_VERSION=\"\(.*\)\"/\1/p' /etc/os-release")
+	echo "reMarkable $OSVER at $HOST"
+	if [ ! -f "$CACHE/hashtab-$OSVER" ]; then
+		scp -q "$HOST:/home/root/xovi/exthome/qt-resource-rebuilder/hashtab" "$CACHE/hashtab-$OSVER"
+	fi
+else
+	OSVER=$( (ls "$CACHE"/hashtab-* 2>/dev/null || true) | sed 's/.*hashtab-//' | sort -V | tail -n 1)
+	[ -n "$OSVER" ] || { echo "no hash table cached yet: run ./deploy once with the Move connected" >&2; exit 1; }
+fi
+
+step "build"
+rm -f "$CACHE"/bridge/*.qmd
+if ls "$HERE"/src/bridge/*.qmd >/dev/null 2>&1; then
+	for f in "$HERE"/src/bridge/*.qmd; do
+		python3 "$HERE/tools/qmd.py" "$CACHE/hashtab-$OSVER" "$f" >"$CACHE/bridge/$(basename "$f")"
+	done
+fi
+docker build -q -t "$IMAGE" "$HERE/tools/builder" >/dev/null
+REL=$(( $(cat "$CACHE/pkgrel" 2>/dev/null || echo 0) + 1 ))
+echo "$REL" >"$CACHE/pkgrel"
+rm -f "$DIST"/*.apk
+docker run --rm \
+	-v "$HERE":/repo:ro -v "$CACHE/keys":/keys -v "$CACHE/bridge":/build/bridge:ro -v "$DIST":/out \
+	-e OSVER="$OSVER" "$IMAGE" sh /repo/tools/build-in-container.sh "$REL"
+
+[ "$BUILD_ONLY" = 1 ] && exit 0
+
+step "install"
+KEYS=/home/root/.vellum/etc/apk/keys
+if ! ssh_ "test -f $KEYS/rm-history.rsa.pub"; then
+	scp -q "$CACHE/keys/rm-history.rsa.pub" "$HOST:$KEYS/rm-history.rsa.pub"
+	echo "signing key added to the Move"
+fi
+ssh_ "mkdir -p /home/root/rm-history-deploy && rm -f /home/root/rm-history-deploy/*.apk"
+scp -q "$DIST"/*.apk "$HOST:/home/root/rm-history-deploy/"
+# The recorder first: the view depends on it.
+PKGS=$(cd "$DIST" && ls rm-history-recorder-*.apk; ls *.apk | grep -v '^rm-history-recorder-' || true)
+for apk in $PKGS; do
+	ssh_ "/home/root/.vellum/bin/vellum add /home/root/rm-history-deploy/$apk" | grep -v '^OK:' || true
+done
+ssh_ "/home/root/.vellum/bin/vellum list --installed" | grep '^rm-history' || true
+
+# Restart only when the view's files changed since the last deploy.
+VIEW_SUM=$(cat "$CACHE"/bridge/*.qmd "$HERE"/src/app/manifest.json "$HERE"/src/app/qml/*.qml 2>/dev/null | shasum | cut -c1-16)
+if [ "$RESTART" = 1 ] && [ "$VIEW_SUM" != "$(cat "$CACHE/view.sum" 2>/dev/null)" ] && ls "$DIST"/rm-history-[0-9]*.apk >/dev/null 2>&1; then
+	step "restart interface"
+	ssh_ "systemctl restart xochitl"
+	echo "$VIEW_SUM" >"$CACHE/view.sum"
+	echo "xochitl restarted"
+fi
+echo
+echo "done"

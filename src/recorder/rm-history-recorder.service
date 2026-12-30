@@ -1,0 +1,13 @@
+[Unit]
+Description=rm-history recorder (notes which documents are opened)
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/home/root/rm-history/recorder.sh
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

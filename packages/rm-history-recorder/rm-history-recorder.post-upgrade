@@ -1,0 +1,9 @@
+#!/bin/sh
+# Same as a fresh install: refresh the unit, then restart with the new script.
+/home/root/.vellum/bin/mount-rw
+install -Dm644 /home/root/rm-history/rm-history-recorder.service /etc/systemd/system/rm-history-recorder.service
+systemctl daemon-reload
+systemctl enable rm-history-recorder.service
+/home/root/.vellum/bin/mount-restore
+systemctl restart rm-history-recorder.service
+exit 0

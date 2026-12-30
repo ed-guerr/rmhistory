@@ -1,0 +1,9 @@
+{
+    "id": "rm-history",
+    "name": "History",
+    "loadsBackend": false,
+    "entry": "/qml/History.qml",
+    "supportsScaling": false,
+    "canHaveMultipleFrontends": false,
+    "aspectRatio": "auto"
+}
