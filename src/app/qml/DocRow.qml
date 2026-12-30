@@ -66,13 +66,14 @@ Item {
         }
     }
 
-    Text {
+    Icon {
         id: chevron
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        text: "›"
-        font.pixelSize: 5 * row.mm
-        color: "#707070"
+        name: "chevron_right"
+        width: 4 * row.mm
+        height: width
+        opacity: 0.6
     }
 
     MouseArea {

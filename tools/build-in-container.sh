@@ -18,6 +18,17 @@ REPODEST=/build/repo
 EOF
 cp /keys/rm-history.rsa.pub /etc/apk/keys/
 
+# QML syntax errors stop the build. (Imports only the tablet has, like
+# net.asivery.*, are reported as warnings and ignored.)
+if [ -d /repo/src/app ]; then
+	for f in /repo/src/app/qml/*.qml; do
+		out=$(qmllint "$f" 2>&1 || true)
+		if echo "$out" | grep -q -i -E "syntax error|Expected token|Unexpected token"; then
+			echo "$out"; echo "QML error in $f"; exit 1
+		fi
+	done
+fi
+
 # The History app's QML becomes one resources.rcc for AppLoad.
 if [ -d /repo/src/app ]; then
 	(cd /repo/src/app && rcc --binary -o /tmp/resources.rcc application.qrc)

@@ -19,6 +19,9 @@ Rectangle {
 
     property var entries: []
     property var counts: ({})
+    property var groups: []          // [{title, items}] for the grid
+    property var titleCounts: ({})   // day title -> opens that day
+    property int documentCount: 0
     property double now: Date.now()
     property string mode: "list"
     property double selectedDay: H.startOfDay(Date.now())
@@ -50,11 +53,20 @@ Rectangle {
         entries = list;
         counts = H.countsByDay(list);
         dayList.clear();
+        const g = [], tc = {}, docsSeen = {};
         for (const e of list) {
-            dayList.append({ day: H.dayTitle(e.opened, now), dayKey: H.dayKey(e.opened), docId: e.id,
-                             name: e.name, folder: e.folder, page: e.page,
-                             details: H.details(e), thumb: e.thumb || "" });
+            const row = { day: H.dayTitle(e.opened, now), dayKey: H.dayKey(e.opened), docId: e.id,
+                          name: e.name, folder: e.folder, page: e.page,
+                          details: H.details(e), thumb: e.thumb || "" };
+            dayList.append(row);
+            if (!g.length || g[g.length - 1].title !== row.day) g.push({ title: row.day, dayKey: row.dayKey, items: [] });
+            g[g.length - 1].items.push(row);
+            tc[row.day] = (tc[row.day] || 0) + 1;
+            docsSeen[e.id] = true;
         }
+        groups = g;
+        titleCounts = tc;
+        documentCount = Object.keys(docsSeen).length;
         showDay(selectedDay);
     }
 
@@ -71,6 +83,12 @@ Rectangle {
     function jumpTo(dayStart) {
         showDay(dayStart);
         const key = H.dayKey(dayStart);
+        if (mode === "grid") {
+            for (let i = 0; i < groups.length; i++) {
+                if (groups[i].dayKey <= key) { gridView.contentY = gridRepeater.itemAt(i).y; return; }
+            }
+            return;
+        }
         for (let i = 0; i < dayList.count; i++) {
             if (dayList.get(i).dayKey <= key) { listView.positionViewAtIndex(i, ListView.Beginning); return; }
         }
@@ -94,28 +112,35 @@ Rectangle {
         width: parent.width - 2 * margin
         height: 10 * mm
 
-        Text {
-            id: closeButton
+        Row {
+            id: back
             anchors.verticalCenter: parent.verticalCenter
-            text: "✕"
-            font.pixelSize: 5 * mm
-            MouseArea { anchors.fill: parent; anchors.margins: -3 * mm; onClicked: root.close() }
+            spacing: 2.5 * mm
+            Icon {
+                name: "arrow_left"
+                width: 6 * mm
+                height: width
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "History"
+                font.pixelSize: 6 * mm
+                font.bold: true
+            }
         }
-        Text {
-            anchors.left: closeButton.right
-            anchors.leftMargin: 4 * mm
-            anchors.verticalCenter: parent.verticalCenter
-            text: "History"
-            font.pixelSize: 6 * mm
-            font.bold: true
+        MouseArea {
+            anchors.fill: back
+            anchors.margins: -3 * mm
+            onClicked: root.close()
         }
         Row {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             Repeater {
-                model: [["list", "Day list"], ["month", "Month"]]
+                model: [["list", "List"], ["grid", "Grid"], ["month", "Month"]]
                 Rectangle {
-                    width: 17 * mm
+                    width: 13 * mm
                     height: 6.5 * mm
                     color: root.mode === modelData[0] ? "black" : "white"
                     border.color: "black"
@@ -138,7 +163,7 @@ Rectangle {
     // ------------------------------------------------------------ day list
     Item {
         id: listPage
-        visible: root.mode === "list"
+        visible: root.mode === "list" || root.mode === "grid"
         anchors.top: header.bottom
         anchors.bottom: parent.bottom
         x: margin
@@ -193,25 +218,49 @@ Rectangle {
 
         Rectangle { id: rule; anchors.top: week.bottom; anchors.topMargin: 1 * mm; width: parent.width; height: 1; color: "#d9d9d9" }
 
-        ListView {
-            id: listView
+        Text {
+            id: summary
             anchors.top: rule.bottom
             anchors.topMargin: 2 * mm
+            text: dayList.count + (dayList.count === 1 ? " open" : " opens") + "  ·  " +
+                  root.documentCount + (root.documentCount === 1 ? " document" : " documents")
+            font.pixelSize: 2.8 * mm
+            color: "#707070"
+            visible: dayList.count > 0
+        }
+
+        ListView {
+            id: listView
+            visible: root.mode === "list"
+            anchors.top: summary.bottom
+            anchors.topMargin: 1 * mm
             anchors.bottom: parent.bottom
-            width: parent.width
+            anchors.right: listBar.left
+            anchors.rightMargin: 1 * mm
+            anchors.left: parent.left
             clip: true
             model: dayList
             boundsBehavior: Flickable.StopAtBounds
             section.property: "day"
-            section.delegate: Text {
+            section.delegate: Item {
                 width: listView.width
                 height: 8 * mm
-                verticalAlignment: Text.AlignBottom
-                bottomPadding: 1 * mm
-                text: section
-                font.pixelSize: 3 * mm
-                font.bold: true
-                color: "#707070"
+                Text {
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 1 * mm
+                    text: section
+                    font.pixelSize: 3 * mm
+                    font.bold: true
+                    color: "#707070"
+                }
+                Text {
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 1 * mm
+                    anchors.right: parent.right
+                    text: root.titleCounts[section] || ""
+                    font.pixelSize: 3 * mm
+                    color: "#707070"
+                }
             }
             delegate: DocRow {
                 width: listView.width
@@ -234,6 +283,78 @@ Rectangle {
                 font.pixelSize: 3.4 * mm
                 color: "#707070"
             }
+        }
+
+        Flickable {
+            id: gridView
+            visible: root.mode === "grid"
+            anchors.top: summary.bottom
+            anchors.topMargin: 1 * mm
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: listBar.left
+            anchors.rightMargin: 1 * mm
+            clip: true
+            contentHeight: gridColumn.height
+            boundsBehavior: Flickable.StopAtBounds
+
+            Column {
+                id: gridColumn
+                width: gridView.width
+                Repeater {
+                    id: gridRepeater
+                    model: root.groups
+                    Column {
+                        width: gridColumn.width
+                        Item {
+                            width: parent.width
+                            height: 8 * mm
+                            Text {
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 1.5 * mm
+                                text: modelData.title
+                                font.pixelSize: 3 * mm
+                                font.bold: true
+                                color: "#707070"
+                            }
+                            Text {
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 1.5 * mm
+                                anchors.right: parent.right
+                                text: modelData.items.length
+                                font.pixelSize: 3 * mm
+                                color: "#707070"
+                            }
+                        }
+                        Flow {
+                            width: parent.width
+                            spacing: 3 * mm
+                            Repeater {
+                                model: modelData.items
+                                Tile {
+                                    width: (gridColumn.width - 2 * 3 * mm) / 3
+                                    mm: root.mm
+                                    name: modelData.name
+                                    details: modelData.details
+                                    thumb: modelData.thumb
+                                    showThumb: root.thumbnails
+                                    onTapped: root.openDocument(modelData.docId, modelData.page)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        ScrollBar {
+            id: listBar
+            mm: root.mm
+            anchors.top: summary.bottom
+            anchors.topMargin: 1 * mm
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
+            target: root.mode === "grid" ? gridView : listView
         }
     }
 
@@ -268,8 +389,9 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 5 * mm
-                Text { text: "‹"; font.pixelSize: 6 * mm; MouseArea { anchors.fill: parent; anchors.margins: -3 * mm; onClicked: root.monthOffset -= 1 } }
-                Text { text: "›"; font.pixelSize: 6 * mm; opacity: root.monthOffset < 0 ? 1 : 0.3
+                Icon { name: "chevron_left"; width: 6 * mm; height: width
+                       MouseArea { anchors.fill: parent; anchors.margins: -3 * mm; onClicked: root.monthOffset -= 1 } }
+                Icon { name: "chevron_right"; width: 6 * mm; height: width; opacity: root.monthOffset < 0 ? 1 : 0.3
                        MouseArea { anchors.fill: parent; anchors.margins: -3 * mm; onClicked: if (root.monthOffset < 0) root.monthOffset += 1 } }
             }
         }
@@ -333,10 +455,13 @@ Rectangle {
         Rectangle { id: monthRule; anchors.top: grid.bottom; anchors.topMargin: 2 * mm; width: parent.width; height: 1; color: "#d9d9d9" }
 
         ListView {
+            id: monthList
             anchors.top: monthRule.bottom
             anchors.topMargin: 2 * mm
             anchors.bottom: parent.bottom
-            width: parent.width
+            anchors.left: parent.left
+            anchors.right: monthBar.left
+            anchors.rightMargin: 1 * mm
             clip: true
             model: selectedList
             boundsBehavior: Flickable.StopAtBounds
@@ -348,7 +473,7 @@ Rectangle {
                 color: "#707070"
             }
             delegate: DocRow {
-                width: monthPage.width
+                width: monthList.width
                 mm: root.mm
                 name: model.name
                 folder: model.folder
@@ -358,6 +483,16 @@ Rectangle {
                 showThumb: root.thumbnails
                 onTapped: root.openDocument(model.docId, model.page)
             }
+        }
+    
+        ScrollBar {
+            id: monthBar
+            mm: root.mm
+            anchors.top: monthRule.bottom
+            anchors.topMargin: 2 * mm
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
+            target: monthList
         }
     }
 }

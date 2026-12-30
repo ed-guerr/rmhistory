@@ -3,5 +3,8 @@
         <file>qml/History.qml</file>
         <file>qml/History.js</file>
         <file>qml/DocRow.qml</file>
+        <file>qml/Icon.qml</file>
+        <file>qml/ScrollBar.qml</file>
+        <file>qml/Tile.qml</file>
     </qresource>
 </RCC>

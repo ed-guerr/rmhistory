@@ -51,7 +51,11 @@ if ls "$HERE"/src/bridge/*.qmd >/dev/null 2>&1; then
 		python3 "$HERE/tools/qmd.py" "$CACHE/hashtab-$OSVER" "$f" >"$CACHE/bridge/$(basename "$f")"
 	done
 fi
-docker build -q -t "$IMAGE" "$HERE/tools/builder" >/dev/null
+if ! docker build -q -t "$IMAGE" "$HERE/tools/builder" >"$CACHE/docker-build.log" 2>&1; then
+	cat "$CACHE/docker-build.log" >&2
+	echo "building the builder image failed" >&2
+	exit 1
+fi
 REL=$(( $(cat "$CACHE/pkgrel" 2>/dev/null || echo 0) + 1 ))
 echo "$REL" >"$CACHE/pkgrel"
 rm -f "$DIST"/*.apk
