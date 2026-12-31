@@ -2,8 +2,9 @@ import QtQuick 2.15
 import net.asivery.CommandExecutor 1.0
 import "History.js" as H
 
-// History: which documents were opened each day. Tap one to open it at the
-// page you were on. Day list (default) or month calendar.
+// History: which documents were opened on a day. Pick the day in a week strip
+// (Day) or a calendar (Month); its documents show below as a list or a grid.
+// Tap one to reopen it at the page you were on.
 Rectangle {
     id: root
     anchors.fill: parent
@@ -16,17 +17,16 @@ Rectangle {
     readonly property real margin: 4 * mm
     readonly property string dataDir: "/home/root/.local/share/remarkable/xochitl"
     readonly property string logFile: "/home/root/.local/share/rm-history/log.jsonl"
+    readonly property string configDir: "/home/root/.config/rm-history"
+    readonly property double dayMs: 86400000
 
-    property var entries: []
     property var counts: ({})
-    property var groups: []          // [{title, items}] for the grid
-    property var titleCounts: ({})   // day title -> opens that day
-    property int documentCount: 0
     property double now: Date.now()
-    property string mode: "list"
+    property string mode: "day"          // day | month
+    property string docView: "list"      // list | grid
     property double selectedDay: H.startOfDay(Date.now())
-    property int monthOffset: 0
     property bool thumbnails: true
+    property var all: []                 // every open, newest first, with cover and kind
 
     CommandExecutor { id: cmd }
 
@@ -40,58 +40,45 @@ Rectangle {
 
     function load() {
         now = Date.now();
-        thumbnails = sh("test -f /home/root/.config/rm-history/no-thumbnails && echo no").trim() !== "no";
+        thumbnails = sh("test -f " + configDir + "/no-thumbnails && echo no").trim() !== "no";
+        const saved = sh("cat " + configDir + "/doc-view 2>/dev/null").trim();
+        if (saved === "grid" || saved === "list") docView = saved;
+
         const docs = H.parseLibrary(sh("cd " + dataDir + " && for f in *.metadata; do echo \"@@${f%.metadata}\"; cat \"$f\"; echo; done"));
         const list = H.sessions(H.parseLog(sh("cat " + logFile + " 2>/dev/null")), docs, now);
-        if (thumbnails && list.length) {
-            const ids = [];
-            for (const e of list) if (ids.indexOf(e.id) < 0) ids.push(e.id);
+        const ids = [];
+        for (const e of list) if (ids.indexOf(e.id) < 0) ids.push(e.id);
+        if (ids.length) {
             const contents = H.parseLibrary(sh("cd " + dataDir + " && for id in " + ids.join(" ") +
                                                "; do echo \"@@$id\"; cat \"$id.content\" 2>/dev/null; echo; done"));
-            for (const e of list) e.thumb = contents[e.id] ? H.thumbnailFor(contents[e.id], dataDir, e.id, e.page) : "";
+            const thumbs = thumbnails ? H.parseThumbLists(sh("cd " + dataDir + " && for id in " + ids.join(" ") +
+                                               "; do echo \"$id $(ls $id.thumbnails 2>/dev/null | tr '\\n' ' ')\"; done")) : {};
+            for (const e of list) {
+                e.kind = H.fileType(contents[e.id] || "");
+                e.cover = thumbnails ? H.coverFor(contents[e.id] || "", dataDir, e.id, e.page, thumbs[e.id]) : "";
+            }
         }
-        entries = list;
+        all = list;
         counts = H.countsByDay(list);
-        dayList.clear();
-        const g = [], tc = {}, docsSeen = {};
-        for (const e of list) {
-            const row = { day: H.dayTitle(e.opened, now), dayKey: H.dayKey(e.opened), docId: e.id,
-                          name: e.name, folder: e.folder, page: e.page,
-                          details: H.details(e), thumb: e.thumb || "" };
-            dayList.append(row);
-            if (!g.length || g[g.length - 1].title !== row.day) g.push({ title: row.day, dayKey: row.dayKey, items: [] });
-            g[g.length - 1].items.push(row);
-            tc[row.day] = (tc[row.day] || 0) + 1;
-            docsSeen[e.id] = true;
-        }
-        groups = g;
-        titleCounts = tc;
-        documentCount = Object.keys(docsSeen).length;
         showDay(selectedDay);
     }
 
     function showDay(dayStart) {
-        selectedDay = dayStart;
-        selectedList.clear();
-        const key = H.dayKey(dayStart);
-        for (let i = 0; i < dayList.count; i++) {
-            const e = dayList.get(i);
-            if (e.dayKey === key) selectedList.append(e);
+        selectedDay = H.startOfDay(dayStart);
+        selected.clear();
+        const key = H.dayKey(selectedDay);
+        for (const e of all) {
+            if (H.dayKey(e.opened) !== key) continue;
+            selected.append({ docId: e.id, name: e.name, folder: e.folder, page: e.page,
+                              details: H.details(e), cover: e.cover || "", kind: e.kind || "" });
         }
+        docList.positionViewAtBeginning();
+        docGrid.contentY = 0;
     }
 
-    function jumpTo(dayStart) {
-        showDay(dayStart);
-        const key = H.dayKey(dayStart);
-        if (mode === "grid") {
-            for (let i = 0; i < groups.length; i++) {
-                if (groups[i].dayKey <= key) { gridView.contentY = gridRepeater.itemAt(i).y; return; }
-            }
-            return;
-        }
-        for (let i = 0; i < dayList.count; i++) {
-            if (dayList.get(i).dayKey <= key) { listView.positionViewAtIndex(i, ListView.Beginning); return; }
-        }
+    function setDocView(v) {
+        docView = v;
+        sh("mkdir -p " + configDir + " && echo " + v + " > " + configDir + "/doc-view");
     }
 
     function openDocument(docId, page) {
@@ -99,8 +86,13 @@ Rectangle {
         root.close();
     }
 
-    ListModel { id: dayList }
-    ListModel { id: selectedList }
+    // Monday of the week holding a day.
+    function weekStart(dayStart) {
+        const d = new Date(dayStart);
+        return H.startOfDay(dayStart - ((d.getDay() + 6) % 7) * dayMs + dayMs / 2);
+    }
+
+    ListModel { id: selected }
 
     Component.onCompleted: load()
 
@@ -116,272 +108,133 @@ Rectangle {
             id: back
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2.5 * mm
-            Icon {
-                name: "arrow_left"
-                width: 6 * mm
-                height: width
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "History"
-                font.pixelSize: 6 * mm
-                font.bold: true
-            }
+            Icon { name: "arrow_left"; width: 6 * mm; height: width; anchors.verticalCenter: parent.verticalCenter }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "History"; font.pixelSize: 6 * mm; font.bold: true }
         }
-        MouseArea {
-            anchors.fill: back
-            anchors.margins: -3 * mm
-            onClicked: root.close()
-        }
-        Row {
+        MouseArea { anchors.fill: back; anchors.margins: -3 * mm; onClicked: root.close() }
+
+        Segmented {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            Repeater {
-                model: [["list", "List"], ["grid", "Grid"], ["month", "Month"]]
-                Rectangle {
-                    width: 13 * mm
-                    height: 6.5 * mm
-                    color: root.mode === modelData[0] ? "black" : "white"
-                    border.color: "black"
-                    border.width: 2
-                    Text {
-                        anchors.centerIn: parent
-                        text: modelData[1]
-                        font.pixelSize: 2.8 * mm
-                        color: root.mode === modelData[0] ? "white" : "black"
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: { root.mode = modelData[0]; if (root.mode === "month") root.monthOffset = 0; }
-                    }
-                }
-            }
+            mm: root.mm
+            options: [["day", "Day"], ["month", "Month"]]
+            value: root.mode
+            onPicked: (v) => root.mode = v
         }
     }
 
-    // ------------------------------------------------------------ day list
+    // -------------------------------------------------- day: the week strip
     Item {
-        id: listPage
-        visible: root.mode === "list" || root.mode === "grid"
+        id: weekBar
+        visible: root.mode === "day"
         anchors.top: header.bottom
-        anchors.bottom: parent.bottom
+        anchors.topMargin: 3 * mm
         x: margin
         width: parent.width - 2 * margin
+        height: visible ? 15 * mm : 0
 
+        readonly property double monday: root.weekStart(root.selectedDay)
+        readonly property bool thisWeek: monday >= root.weekStart(H.startOfDay(root.now))
+
+        Icon {
+            id: prevWeek
+            name: "chevron_left"
+            width: 6 * mm; height: width
+            anchors.verticalCenter: parent.verticalCenter
+            MouseArea { anchors.fill: parent; anchors.margins: -3 * mm
+                        onClicked: root.showDay(root.selectedDay - 7 * root.dayMs + root.dayMs / 2) }
+        }
+        Icon {
+            id: nextWeek
+            name: "chevron_right"
+            width: 6 * mm; height: width
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            opacity: weekBar.thisWeek ? 0.25 : 1
+            MouseArea { anchors.fill: parent; anchors.margins: -3 * mm; enabled: !weekBar.thisWeek
+                        onClicked: root.showDay(Math.min(H.startOfDay(root.now), root.selectedDay + 7 * root.dayMs + root.dayMs / 2)) }
+        }
         Row {
-            id: week
-            y: 3 * mm
-            width: parent.width
+            anchors.left: prevWeek.right
+            anchors.right: nextWeek.left
+            anchors.leftMargin: 2 * mm
+            anchors.rightMargin: 2 * mm
+            height: parent.height
             Repeater {
-                model: 9
+                model: 7
                 Item {
-                    readonly property double dayStart: H.startOfDay(H.startOfDay(root.now) - (8 - index) * 86400000 + 43200000)
-                    readonly property int count: root.counts[H.dayKey(dayStart)] || 0
-                    readonly property bool today: index === 8
-                    width: week.width / 9
-                    height: 14 * mm
+                    readonly property double dayStart: H.startOfDay(weekBar.monday + index * root.dayMs + root.dayMs / 2)
+                    readonly property int opens: root.counts[H.dayKey(dayStart)] || 0
+                    readonly property bool isSelected: dayStart === root.selectedDay
+                    readonly property bool isToday: dayStart === H.startOfDay(root.now)
+                    readonly property bool future: dayStart > H.startOfDay(root.now)
+                    width: parent.width / 7
+                    height: parent.height
+                    opacity: future ? 0.3 : 1
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: "SMTWTFS"[new Date(dayStart).getDay()]
+                        text: "MTWTFSS"[index]
                         font.pixelSize: 2.6 * mm
                         color: "#707070"
                     }
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: 3.6 * mm
-                        width: 6.4 * mm
+                        width: 6.6 * mm
                         height: width
                         radius: width / 2
-                        color: today ? "black" : "transparent"
+                        color: isSelected ? "black" : "transparent"
+                        border.color: "black"
+                        border.width: isToday && !isSelected ? 2 : 0
                         Text {
                             anchors.centerIn: parent
                             text: new Date(dayStart).getDate()
                             font.pixelSize: 3.4 * mm
-                            font.bold: today
-                            color: today ? "white" : "black"
+                            font.bold: isSelected || isToday
+                            color: isSelected ? "white" : "black"
                         }
                     }
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 11 * mm
+                        y: 11.6 * mm
                         spacing: 0.6 * mm
                         Repeater {
-                            model: Math.min(count, 3)
+                            model: Math.min(opens, 3)
                             Rectangle { width: 1.1 * mm; height: width; radius: width / 2; color: "black" }
                         }
                     }
-                    MouseArea { anchors.fill: parent; onClicked: root.jumpTo(dayStart) }
+                    MouseArea { anchors.fill: parent; enabled: !future; onClicked: root.showDay(dayStart) }
                 }
             }
-        }
-
-        Rectangle { id: rule; anchors.top: week.bottom; anchors.topMargin: 1 * mm; width: parent.width; height: 1; color: "#d9d9d9" }
-
-        Text {
-            id: summary
-            anchors.top: rule.bottom
-            anchors.topMargin: 2 * mm
-            text: dayList.count + (dayList.count === 1 ? " open" : " opens") + "  ·  " +
-                  root.documentCount + (root.documentCount === 1 ? " document" : " documents")
-            font.pixelSize: 2.8 * mm
-            color: "#707070"
-            visible: dayList.count > 0
-        }
-
-        ListView {
-            id: listView
-            visible: root.mode === "list"
-            anchors.top: summary.bottom
-            anchors.topMargin: 1 * mm
-            anchors.bottom: parent.bottom
-            anchors.right: listBar.left
-            anchors.rightMargin: 1 * mm
-            anchors.left: parent.left
-            clip: true
-            model: dayList
-            boundsBehavior: Flickable.StopAtBounds
-            section.property: "day"
-            section.delegate: Item {
-                width: listView.width
-                height: 8 * mm
-                Text {
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 1 * mm
-                    text: section
-                    font.pixelSize: 3 * mm
-                    font.bold: true
-                    color: "#707070"
-                }
-                Text {
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 1 * mm
-                    anchors.right: parent.right
-                    text: root.titleCounts[section] || ""
-                    font.pixelSize: 3 * mm
-                    color: "#707070"
-                }
-            }
-            delegate: DocRow {
-                width: listView.width
-                mm: root.mm
-                name: model.name
-                folder: model.folder
-                page: model.page
-                details: model.details
-                thumb: model.thumb
-                showThumb: root.thumbnails
-                onTapped: root.openDocument(model.docId, model.page)
-            }
-            Text {
-                visible: dayList.count === 0
-                anchors.centerIn: parent
-                width: parent.width * 0.8
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-                text: "Nothing recorded yet.\nOpen a document, then come back here."
-                font.pixelSize: 3.4 * mm
-                color: "#707070"
-            }
-        }
-
-        Flickable {
-            id: gridView
-            visible: root.mode === "grid"
-            anchors.top: summary.bottom
-            anchors.topMargin: 1 * mm
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: listBar.left
-            anchors.rightMargin: 1 * mm
-            clip: true
-            contentHeight: gridColumn.height
-            boundsBehavior: Flickable.StopAtBounds
-
-            Column {
-                id: gridColumn
-                width: gridView.width
-                Repeater {
-                    id: gridRepeater
-                    model: root.groups
-                    Column {
-                        width: gridColumn.width
-                        Item {
-                            width: parent.width
-                            height: 8 * mm
-                            Text {
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 1.5 * mm
-                                text: modelData.title
-                                font.pixelSize: 3 * mm
-                                font.bold: true
-                                color: "#707070"
-                            }
-                            Text {
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 1.5 * mm
-                                anchors.right: parent.right
-                                text: modelData.items.length
-                                font.pixelSize: 3 * mm
-                                color: "#707070"
-                            }
-                        }
-                        Flow {
-                            width: parent.width
-                            spacing: 3 * mm
-                            Repeater {
-                                model: modelData.items
-                                Tile {
-                                    width: (gridColumn.width - 2 * 3 * mm) / 3
-                                    mm: root.mm
-                                    name: modelData.name
-                                    details: modelData.details
-                                    thumb: modelData.thumb
-                                    showThumb: root.thumbnails
-                                    onTapped: root.openDocument(modelData.docId, modelData.page)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        ScrollBar {
-            id: listBar
-            mm: root.mm
-            anchors.top: summary.bottom
-            anchors.topMargin: 1 * mm
-            anchors.bottom: parent.bottom
-            anchors.right: parent.right
-            target: root.mode === "grid" ? gridView : listView
         }
     }
 
-    // --------------------------------------------------------------- month
+    // ----------------------------------------------- month: the calendar
     Item {
-        id: monthPage
+        id: monthBar
         visible: root.mode === "month"
         anchors.top: header.bottom
-        anchors.bottom: parent.bottom
+        anchors.topMargin: 3 * mm
         x: margin
         width: parent.width - 2 * margin
+        height: visible ? monthTitle.height + weekdays.height + grid.height + 3 * mm : 0
 
         readonly property date first: {
-            const d = new Date(root.now);
-            return new Date(d.getFullYear(), d.getMonth() + root.monthOffset, 1);
+            const d = new Date(root.selectedDay);
+            return new Date(d.getFullYear(), d.getMonth(), 1);
         }
         readonly property int daysIn: new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
         readonly property int lead: (first.getDay() + 6) % 7
+        readonly property int rows: Math.ceil((lead + daysIn) / 7)
+        readonly property bool thisMonth: first.getFullYear() === new Date(root.now).getFullYear() && first.getMonth() === new Date(root.now).getMonth()
 
         Item {
             id: monthTitle
-            y: 3 * mm
             width: parent.width
             height: 8 * mm
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: ["January","February","March","April","May","June","July","August","September","October","November","December"][monthPage.first.getMonth()] + " " + monthPage.first.getFullYear()
+                text: ["January","February","March","April","May","June","July","August","September","October","November","December"][monthBar.first.getMonth()] + " " + monthBar.first.getFullYear()
                 font.pixelSize: 4.2 * mm
                 font.bold: true
             }
@@ -390,12 +243,13 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 5 * mm
                 Icon { name: "chevron_left"; width: 6 * mm; height: width
-                       MouseArea { anchors.fill: parent; anchors.margins: -3 * mm; onClicked: root.monthOffset -= 1 } }
-                Icon { name: "chevron_right"; width: 6 * mm; height: width; opacity: root.monthOffset < 0 ? 1 : 0.3
-                       MouseArea { anchors.fill: parent; anchors.margins: -3 * mm; onClicked: if (root.monthOffset < 0) root.monthOffset += 1 } }
+                       MouseArea { anchors.fill: parent; anchors.margins: -3 * mm
+                                   onClicked: root.showDay(new Date(monthBar.first.getFullYear(), monthBar.first.getMonth() - 1, 1).getTime()) } }
+                Icon { name: "chevron_right"; width: 6 * mm; height: width; opacity: monthBar.thisMonth ? 0.25 : 1
+                       MouseArea { anchors.fill: parent; anchors.margins: -3 * mm; enabled: !monthBar.thisMonth
+                                   onClicked: root.showDay(Math.min(H.startOfDay(root.now), new Date(monthBar.first.getFullYear(), monthBar.first.getMonth() + 1, 1).getTime())) } }
             }
         }
-
         Row {
             id: weekdays
             anchors.top: monthTitle.bottom
@@ -406,7 +260,6 @@ Rectangle {
                 Text { width: weekdays.width / 7; horizontalAlignment: Text.AlignHCenter; text: modelData; font.pixelSize: 2.6 * mm; color: "#707070" }
             }
         }
-
         Grid {
             id: grid
             anchors.top: weekdays.bottom
@@ -414,85 +267,166 @@ Rectangle {
             columns: 7
             width: parent.width
             Repeater {
-                model: 42
+                model: monthBar.rows * 7
                 Item {
-                    readonly property int dayNum: index - monthPage.lead + 1
-                    readonly property bool inMonth: dayNum >= 1 && dayNum <= monthPage.daysIn
-                    readonly property double dayStart: new Date(monthPage.first.getFullYear(), monthPage.first.getMonth(), dayNum).getTime()
-                    readonly property int count: inMonth ? (root.counts[H.dayKey(dayStart)] || 0) : 0
+                    readonly property int dayNum: index - monthBar.lead + 1
+                    readonly property bool inMonth: dayNum >= 1 && dayNum <= monthBar.daysIn
+                    readonly property double dayStart: new Date(monthBar.first.getFullYear(), monthBar.first.getMonth(), dayNum).getTime()
+                    readonly property int opens: inMonth ? (root.counts[H.dayKey(dayStart)] || 0) : 0
+                    readonly property bool future: dayStart > H.startOfDay(root.now)
                     width: grid.width / 7
-                    height: index >= 35 && monthPage.lead + monthPage.daysIn <= 35 ? 0 : 11 * mm
-                    visible: height > 0
+                    height: 10 * mm
+                    opacity: future ? 0.3 : 1
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: 0.4 * mm
-                        color: "transparent"
-                        border.color: "black"
-                        border.width: inMonth && dayStart === root.selectedDay ? 2 : 0
+                        color: inMonth && dayStart === root.selectedDay ? "black" : "transparent"
                     }
                     Text {
                         visible: inMonth
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 1.5 * mm
+                        y: 1.4 * mm
                         text: dayNum
                         font.pixelSize: 3.4 * mm
                         font.bold: dayStart === H.startOfDay(root.now)
+                        color: inMonth && dayStart === root.selectedDay ? "white" : "black"
                     }
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 7 * mm
+                        y: 6.6 * mm
                         spacing: 0.6 * mm
                         Repeater {
-                            model: Math.min(count, 4)
-                            Rectangle { width: 1.1 * mm; height: width; radius: width / 2; color: "black" }
+                            model: Math.min(opens, 4)
+                            Rectangle { width: 1.1 * mm; height: width; radius: width / 2
+                                        color: dayStart === root.selectedDay ? "white" : "black" }
                         }
                     }
-                    MouseArea { anchors.fill: parent; enabled: inMonth; onClicked: root.showDay(dayStart) }
+                    MouseArea { anchors.fill: parent; enabled: inMonth && !future; onClicked: root.showDay(dayStart) }
                 }
             }
         }
+    }
 
-        Rectangle { id: monthRule; anchors.top: grid.bottom; anchors.topMargin: 2 * mm; width: parent.width; height: 1; color: "#d9d9d9" }
+    // ------------------------------------- the selected day's documents
+    Rectangle {
+        id: rule
+        anchors.top: root.mode === "day" ? weekBar.bottom : monthBar.bottom
+        anchors.topMargin: 1 * mm
+        x: margin
+        width: parent.width - 2 * margin
+        height: 1
+        color: "#d9d9d9"
+    }
+
+    Item {
+        id: dayHeader
+        anchors.top: rule.bottom
+        x: margin
+        width: parent.width - 2 * margin
+        height: 10 * mm
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: H.dayTitle(root.selectedDay, root.now) +
+                  (selected.count ? "  ·  " + selected.count + (selected.count === 1 ? " open" : " opens") : "")
+            font.pixelSize: 3.2 * mm
+            font.bold: true
+            color: "#505050"
+        }
+        Row {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 1 * mm
+            Repeater {
+                model: [["list", "list"], ["grid", "grid"]]
+                Rectangle {
+                    width: 7 * mm
+                    height: width
+                    color: root.docView === modelData[0] ? "#e6e6e6" : "transparent"
+                    border.color: root.docView === modelData[0] ? "black" : "transparent"
+                    border.width: 2
+                    Icon { anchors.centerIn: parent; name: modelData[1]; width: 4.6 * mm; height: width }
+                    MouseArea { anchors.fill: parent; onClicked: root.setDocView(modelData[0]) }
+                }
+            }
+        }
+    }
+
+    Item {
+        id: docs
+        anchors.top: dayHeader.bottom
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: margin
+        x: margin
+        width: parent.width - 2 * margin
 
         ListView {
-            id: monthList
-            anchors.top: monthRule.bottom
-            anchors.topMargin: 2 * mm
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: monthBar.left
-            anchors.rightMargin: 1 * mm
+            id: docList
+            visible: root.docView === "list"
+            anchors.fill: parent
+            anchors.rightMargin: docBar.width + 1 * mm
             clip: true
-            model: selectedList
+            model: selected
             boundsBehavior: Flickable.StopAtBounds
-            header: Text {
-                height: 7 * mm
-                text: H.dayTitle(root.selectedDay, root.now)
-                font.pixelSize: 3 * mm
-                font.bold: true
-                color: "#707070"
-            }
             delegate: DocRow {
-                width: monthList.width
+                width: docList.width
                 mm: root.mm
                 name: model.name
                 folder: model.folder
                 page: model.page
                 details: model.details
-                thumb: model.thumb
+                thumb: model.cover
+                kind: model.kind
                 showThumb: root.thumbnails
                 onTapped: root.openDocument(model.docId, model.page)
             }
         }
-    
+
+        Flickable {
+            id: docGrid
+            visible: root.docView === "grid"
+            anchors.fill: parent
+            anchors.rightMargin: docBar.width + 1 * mm
+            clip: true
+            contentHeight: flow.height
+            boundsBehavior: Flickable.StopAtBounds
+            Flow {
+                id: flow
+                width: docGrid.width
+                spacing: 3 * mm
+                Repeater {
+                    model: selected
+                    Tile {
+                        width: (flow.width - 2 * 3 * mm) / 3
+                        mm: root.mm
+                        name: model.name
+                        details: model.details
+                        thumb: model.cover
+                        kind: model.kind
+                        showThumb: root.thumbnails
+                        onTapped: root.openDocument(model.docId, model.page)
+                    }
+                }
+            }
+        }
+
         ScrollBar {
-            id: monthBar
+            id: docBar
             mm: root.mm
-            anchors.top: monthRule.bottom
-            anchors.topMargin: 2 * mm
+            anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.right: parent.right
-            target: monthList
+            target: root.docView === "grid" ? docGrid : docList
+        }
+
+        Text {
+            visible: selected.count === 0
+            anchors.centerIn: parent
+            width: parent.width * 0.8
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: root.all.length ? "Nothing opened on this day." : "Nothing recorded yet.\nOpen a document, then come back here."
+            font.pixelSize: 3.4 * mm
+            color: "#707070"
         }
     }
 }

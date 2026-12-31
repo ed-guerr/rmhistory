@@ -10,6 +10,7 @@ Item {
     property string details
     property string thumb
     property bool showThumb: true
+    property string kind          // shown when there is no picture: PDF, EPUB, Notebook
     signal tapped
 
     height: 15 * mm
@@ -24,7 +25,19 @@ Item {
         border.color: "#d9d9d9"
         border.width: 1
 
+        Text {
+            anchors.centerIn: parent
+            visible: !pic.visible
+            width: parent.width - 4
+            horizontalAlignment: Text.AlignHCenter
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 8
+            text: row.kind
+            font.pixelSize: 2 * row.mm
+            color: "#9a9a9a"
+        }
         Image {
+            id: pic
             anchors.fill: parent
             anchors.margins: 1
             visible: row.showThumb && row.thumb !== "" && status === Image.Ready

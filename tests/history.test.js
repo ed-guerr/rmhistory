@@ -43,7 +43,16 @@ assert.ok(H.dayTitle(now, now).startsWith("Today"));
 assert.strictEqual(H.details(q1), "9:00  ·  19 min  ·  edited");
 assert.deepStrictEqual(H.countsByDay(list), { 20261229: 2 });
 
-const content = JSON.stringify({ cPages: { pages: [{ id: "p0" }, { id: "px", deleted: { value: 1 } }, { id: "p1" }] } });
-assert.strictEqual(H.thumbnailFor(content, "/d", "doc1", 1), "file:///d/doc1.thumbnails/p1.png", "deleted pages skipped");
-assert.strictEqual(H.thumbnailFor("", "/d", "doc1", 1), "");
+// Covers: the library's rule, newer and older page-list formats, fallbacks.
+const B = "file:///d/doc1.thumbnails/";
+const newer = { coverPageNumber: -1, cPages: { pages: [{ id: "p0" }, { id: "px", deleted: { value: 1 } }, { id: "p1" }] } };
+assert.strictEqual(H.coverFor(newer, "/d", "doc1", 1, ["p0.png", "p1.png"]), B + "p1.png", "last visited; deleted pages skipped");
+assert.strictEqual(H.coverFor({ ...newer, coverPageNumber: 0 }, "/d", "doc1", 1, ["p0.png", "p1.png"]), B + "p0.png", "first page");
+const older = JSON.stringify({ coverPageNumber: 0, fileType: "pdf", pages: ["a", "b", "c"] });
+assert.strictEqual(H.coverFor(older, "/d", "doc1", 2, ["a.png"]), B + "a.png", "older pages list");
+assert.strictEqual(H.coverFor(older, "/d", "doc1", 2, ["zz.png"]), B + "zz.png", "any existing picture");
+assert.strictEqual(H.coverFor(older, "/d", "doc1", 2, []), "", "none at all");
+assert.strictEqual(H.coverFor("", "/d", "doc1", 0, ["q.png"]), B + "q.png", "no content file");
+assert.deepStrictEqual(H.parseThumbLists("doc1 a.png b.png\ndoc2\n"), { doc1: ["a.png", "b.png"], doc2: [] });
+assert.strictEqual(H.fileType(older), "PDF");
 console.log("history.test.js: all passed");

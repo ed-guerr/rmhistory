@@ -6,5 +6,6 @@
         <file>qml/Icon.qml</file>
         <file>qml/ScrollBar.qml</file>
         <file>qml/Tile.qml</file>
+        <file>qml/Segmented.qml</file>
     </qresource>
 </RCC>

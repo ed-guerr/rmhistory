@@ -136,21 +136,62 @@ function details(entry) {
     return parts.join("  ·  ");
 }
 
-// Page index -> thumbnail file, from the document's .content page list.
-function thumbnailFor(contentText, dataDir, docId, page) {
+// The picture the library itself shows for a document: its cover setting
+// (coverPageNumber 0 = first page, -1 = last page visited, n = page n),
+// using that page's thumbnail if one exists, otherwise any thumbnail the
+// device has made for it. Both page-list formats are read: cPages (newer)
+// and a plain "pages" list of ids (older PDFs).
+function pageIds(content) {
+    var ids = [];
+    if (content.cPages && content.cPages.pages) {
+        var pages = content.cPages.pages;
+        for (var i = 0; i < pages.length; i++) if (!pages[i].deleted && pages[i].id) ids.push(pages[i].id);
+    } else if (content.pages) {
+        for (var j = 0; j < content.pages.length; j++) {
+            var p = content.pages[j];
+            ids.push(typeof p === "string" ? p : (p && p.id) || "");
+        }
+    }
+    return ids;
+}
+
+function coverFor(content, dataDir, docId, lastPage, existing) {
+    var files = existing || [];
+    var base = "file://" + dataDir + "/" + docId + ".thumbnails/";
     try {
-        var content = typeof contentText === "string" ? JSON.parse(contentText) : contentText;
-        var pages = (content.cPages && content.cPages.pages) || [];
-        var live = [];
-        for (var i = 0; i < pages.length; i++) if (!pages[i].deleted) live.push(pages[i]);
-        var p = live[Math.min(Math.max(page, 0), live.length - 1)];
-        if (p && p.id) return "file://" + dataDir + "/" + docId + ".thumbnails/" + p.id + ".png";
-    } catch (e) { /* no content file */ }
-    return "";
+        if (typeof content === "string") content = JSON.parse(content);
+        var ids = pageIds(content || {});
+        var cover = content ? content.coverPageNumber : 0;
+        var index = cover === -1 ? lastPage : (cover > 0 ? cover : 0);
+        var want = ids[Math.min(Math.max(index || 0, 0), ids.length - 1)];
+        if (want && files.indexOf(want + ".png") >= 0) return base + want + ".png";
+        if (ids.length && files.indexOf(ids[0] + ".png") >= 0) return base + ids[0] + ".png";
+    } catch (e) { /* no or broken content file */ }
+    return files.length ? base + files[0] : "";
+}
+
+// "<id> a.png b.png" lines -> {id: ["a.png", "b.png"]}
+function parseThumbLists(text) {
+    var out = {};
+    var lines = (text || "").split("\n");
+    for (var i = 0; i < lines.length; i++) {
+        var parts = lines[i].trim().split(/\s+/);
+        if (parts[0]) out[parts[0]] = parts.slice(1).filter(function (f) { return /\.png$/.test(f); });
+    }
+    return out;
+}
+
+function fileType(content) {
+    try {
+        if (typeof content === "string") content = JSON.parse(content);
+        var t = (content && content.fileType) || "";
+        return t === "pdf" ? "PDF" : t === "epub" ? "EPUB" : "Notebook";
+    } catch (e) { return ""; }
 }
 
 if (typeof module !== "undefined") {
     module.exports = { parseLog: parseLog, parseLibrary: parseLibrary, sessions: sessions,
         dayKey: dayKey, countsByDay: countsByDay, dayTitle: dayTitle, details: details,
-        thumbnailFor: thumbnailFor, folderPath: folderPath, startOfDay: startOfDay };
+        coverFor: coverFor, parseThumbLists: parseThumbLists, fileType: fileType,
+        folderPath: folderPath, startOfDay: startOfDay };
 }

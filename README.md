@@ -41,6 +41,7 @@ To hide page thumbnails (grey boxes instead), create
 
 - `src/recorder/`: the recorder script and its systemd unit
 - `src/app/`: the History app (QML). `qml/History.js` holds the data logic, tested by `node tests/history.test.js`
+- `tests/preview/`: renders the screen off-screen with made-up documents: `docker run --rm -v "$PWD":/repo:ro -v /tmp/out:/out -e OUT=/out rm-history-builder sh /repo/tests/preview/run.sh`
 - `src/bridge/rmHistory.qmd`: the bridge mod in readable form. `tools/qmd.py` hashes its names with the device's table at deploy time
 - `packages/`: the package recipes (APKBUILD)
 - `tools/`: the build container, the in-container build script, and the QMD converter
