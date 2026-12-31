@@ -4,14 +4,14 @@ var DAY = 86400000;
 function at(daysAgo, h, m) { var d = new Date(); d.setHours(h, m, 0, 0); return d.getTime() - daysAgo * DAY; }
 var docs = [
   ["d1", "Q1 planning", "f1", "notebook"], ["d2", "The Design of Everyday Things", "f2", "pdf"],
-  ["d3", "Daily Tech 2026-12-30", "f3", "pdf"], ["d4", "Rama King review round 3", "f4", "pdf"],
+  ["d3", "Morning news 2026-12-30", "f3", "pdf"], ["d4", "Bookshelf design notes", "f4", "pdf"],
   ["d5", "Journal December", "f5", "pdf"], ["d6", "Sketches", "", "notebook"], ["d7", "Meeting notes", "f1", "notebook"]];
 // A long day today, for paging: ten more documents.
 ["Interview prep", "Reading list", "Budget 2027", "Trip notes", "Chess openings", "Recipes",
  "Paper: attention", "Garden plan", "Car service", "Gift ideas"].forEach(function (n, i) {
   docs.push(["x" + i, n, i % 2 ? "f1" : "", i % 3 ? "pdf" : "notebook"]);
 });
-var folders = [["f1", "Work"], ["f2", "Books"], ["f3", "Papers"], ["f4", "Models"], ["f5", "Journal"]];
+var folders = [["f1", "Work"], ["f2", "Books"], ["f3", "Papers"], ["f4", "Projects"], ["f5", "Journal"]];
 var opens = [["d2", 0, 11, 40, 141, 0], ["d1", 0, 10, 12, 7, 25], ["d2", 0, 9, 50, 140, 0], ["d3", 0, 8, 40, 1, 0], ["d5", 0, 7, 5, 29, 12], ["d7", 0, 6, 30, 2, 0],
   ["x0", 0, 5, 50, 2, 3], ["x1", 0, 5, 40, 11, 0], ["x2", 0, 5, 30, 1, 0], ["x3", 0, 5, 20, 6, 9],
   ["x4", 0, 5, 10, 0, 0], ["x5", 0, 5, 0, 3, 0], ["x6", 0, 4, 50, 8, 0], ["x7", 0, 4, 40, 1, 4],

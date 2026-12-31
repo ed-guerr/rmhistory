@@ -136,7 +136,9 @@ What `deploy` does:
 3. Builds the packages in Docker: Alpine's `abuild`, image
    `tools/builder/Dockerfile`, script `tools/build-in-container.sh`. The script
    checks the QML for syntax errors and compiles `resources.rcc`.
-4. Signs the packages with a key kept in `~/Library/Caches/rm-history/keys/`,
+4. Signs the packages with a key kept in `~/Library/Caches/rm-history/keys/`
+   (made on first use, never in the repo), names your git identity as their
+   maintainer,
    and adds that public key to the tablet's Vellum keys the first time.
 5. Copies the packages over and runs `vellum add`.
 6. Restarts the interface with `/home/root/xovi/start`, so xovi and your mods
@@ -165,6 +167,10 @@ writes them itself, except `no-thumbnails`.
 vellum del rm-history rm-history-recorder     # keeps the history log and settings
 vellum purge rm-history rm-history-recorder   # deletes them too
 ```
+
+## License
+
+MIT. See `LICENSE`.
 
 ## Privacy
 
@@ -223,8 +229,7 @@ Nothing is sent anywhere.
 
 Not done yet. What's left:
 
-- **A public repo with a LICENSE.** The recipes say GPL-3.0-only as a
-  placeholder; choose the licence.
+- **A public repo.** The code is MIT-licensed (`LICENSE`).
 - **VELBUILD recipes** in place of the APKBUILDs, with Vellum's fields
   (`upstream_author`, `category`, a real `url`), sources pinned to a commit,
   and the QML compiled in their build.

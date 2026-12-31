@@ -59,9 +59,11 @@ fi
 REL=$(( $(cat "$CACHE/pkgrel" 2>/dev/null || echo 0) + 1 ))
 echo "$REL" >"$CACHE/pkgrel"
 rm -f "$DIST"/*.apk
+# The packages' maintainer is whoever builds them: your git identity.
+PACKAGER="$(git -C "$HERE" config user.name) <$(git -C "$HERE" config user.email)>"
 docker run --rm \
 	-v "$HERE":/repo:ro -v "$CACHE/keys":/keys -v "$CACHE/bridge":/build/bridge:ro -v "$DIST":/out \
-	-e OSVER="$OSVER" "$IMAGE" sh /repo/tools/build-in-container.sh "$REL"
+	-e OSVER="$OSVER" -e PACKAGER="$PACKAGER" "$IMAGE" sh /repo/tools/build-in-container.sh "$REL"
 
 [ "$BUILD_ONLY" = 1 ] && exit 0
 

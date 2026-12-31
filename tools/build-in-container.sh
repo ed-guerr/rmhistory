@@ -4,6 +4,7 @@
 # Usage: build-in-container.sh PKGREL
 set -e
 PKGREL=${1:-0}
+: "${PACKAGER:?set PACKAGER to \"Name <email>\" (deploy uses your git identity)}"
 
 mkdir -p /root/.abuild /out
 if [ ! -f /keys/rm-history.rsa ]; then
@@ -12,7 +13,7 @@ if [ ! -f /keys/rm-history.rsa ]; then
 	chmod 600 /keys/rm-history.rsa
 fi
 cat >/root/.abuild/abuild.conf <<EOF
-PACKAGER="ed <edguerrero859@gmail.com>"
+PACKAGER="$PACKAGER"
 PACKAGER_PRIVKEY="/keys/rm-history.rsa"
 REPODEST=/build/repo
 EOF
@@ -45,7 +46,7 @@ for dir in /repo/packages/*/; do
 	[ -f /tmp/resources.rcc ] && cp /tmp/resources.rcc "$work"/
 	cp -r /repo/src/app/manifest.json /repo/src/app/icon.png "$work"/ 2>/dev/null || true
 	[ -d /build/bridge ] && cp /build/bridge/*.qmd "$work"/ 2>/dev/null || true
-	sed -i "s/^pkgrel=.*/pkgrel=$PKGREL/" "$work/APKBUILD"
+	sed -i -e "s/^pkgrel=.*/pkgrel=$PKGREL/" -e "s|^# Maintainer:.*|# Maintainer: $PACKAGER|" "$work/APKBUILD"
 	(cd "$work" && abuild -F checksum >/dev/null && abuild -F -d -P /build/repo >/dev/null)
 done
 

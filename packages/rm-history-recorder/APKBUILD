@@ -1,11 +1,11 @@
-# Maintainer: ed <edguerrero859@gmail.com>
+# Maintainer: (filled in at build time from your git identity)
 pkgname=rm-history-recorder
 pkgver=0.1.0
 pkgrel=0
 pkgdesc="Notes which documents are opened each day, for the History view"
 url="https://vellum.delivery"
 arch="noarch"
-license="GPL-3.0-only"
+license="MIT"
 depends="mount-utils"
 install="$pkgname.post-install $pkgname.post-upgrade $pkgname.pre-deinstall"
 options="!check !fhs"
