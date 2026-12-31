@@ -14,7 +14,10 @@ Item {
     readonly property var sources: ["qrc:/ark/icons/" + name, "qrc:/ark/icons/" + name + ".svg"]
     property int attempt: 0
 
+    readonly property bool drawOnly: name === "to_top" || name === "to_end"
+
     function tryNext() {
+        if (drawOnly) { img.source = ""; drawn = true; canvas.requestPaint(); return; }
         if (attempt < sources.length) img.source = sources[attempt];
         else { img.source = ""; drawn = true; canvas.requestPaint(); }
     }
@@ -46,7 +49,15 @@ Item {
             c.lineJoin = "round";
             const w = width, h = height;
             c.beginPath();
-            if (icon.name === "list") {
+            if (icon.name === "to_top" || icon.name === "chevron_up") {
+                const top = icon.name === "to_top";
+                c.moveTo(w * 0.2, h * (top ? 0.66 : 0.62)); c.lineTo(w * 0.5, h * (top ? 0.36 : 0.32)); c.lineTo(w * 0.8, h * (top ? 0.66 : 0.62));
+                if (top) { c.moveTo(w * 0.2, h * 0.2); c.lineTo(w * 0.8, h * 0.2); }
+            } else if (icon.name === "to_end" || icon.name === "chevron_down") {
+                const end = icon.name === "to_end";
+                c.moveTo(w * 0.2, h * (end ? 0.34 : 0.38)); c.lineTo(w * 0.5, h * (end ? 0.64 : 0.68)); c.lineTo(w * 0.8, h * (end ? 0.34 : 0.38));
+                if (end) { c.moveTo(w * 0.2, h * 0.8); c.lineTo(w * 0.8, h * 0.8); }
+            } else if (icon.name === "list") {
                 for (let i = 0; i < 3; i++) {
                     const y = h * (0.25 + i * 0.25);
                     c.moveTo(w * 0.15, y); c.lineTo(w * 0.85, y);

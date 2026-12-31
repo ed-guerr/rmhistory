@@ -15,6 +15,13 @@ Window {
     }
     Timer {
         id: shot; interval: 800
+        onTriggered: {
+            if (Qt.application.arguments.indexOf("down") >= 0) loader.item.pageDown();
+            grab.start();
+        }
+    }
+    Timer {
+        id: grab; interval: 300
         onTriggered: loader.item.grabToImage(function (r) { r.saveToFile(Qt.application.arguments[Qt.application.arguments.length - 1]); Qt.quit(); })
     }
 }

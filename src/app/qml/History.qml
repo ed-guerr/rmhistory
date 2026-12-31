@@ -89,13 +89,14 @@ Rectangle {
             selected.append({ docId: e.id, name: e.name, folder: e.folder, page: e.page,
                               details: H.details(e), cover: e.cover || "", kind: e.kind || "" });
         }
-        docList.positionViewAtBeginning();
-        docGrid.contentY = 0;
+        docs.firstRow = 0;
     }
 
     function setDocView(v) { docView = v; setting("doc-view", v); }
     function setGrouping(v) { grouping = v; setting("grouping", v); refilter(); }
     function setKindFilter(v) { kindFilter = v; setting("filter", v); refilter(); }
+
+    function pageDown() { docs.go(docs.firstRow + docs.step); }   // used by tests/preview
 
     function openDocument(docId, page) {
         sh("echo 'urmHistoryOpen:" + docId + "," + page + "' > /run/xovi-mb");
@@ -410,44 +411,60 @@ Rectangle {
         x: margin
         width: parent.width - 2 * margin
 
-        ListView {
-            id: docList
-            visible: root.docView === "list"
-            anchors.fill: parent
-            anchors.rightMargin: docBar.width + 1 * mm
-            clip: true
-            model: selected
-            boundsBehavior: Flickable.StopAtBounds
-            delegate: DocRow {
-                width: docList.width
-                mm: root.mm
-                name: model.name
-                folder: model.folder
-                page: model.page
-                details: model.details
-                thumb: model.cover
-                kind: model.kind
-                showThumb: root.thumbnails
-                onTapped: root.openDocument(model.docId, model.page)
-            }
-        }
+        // Paging instead of scrolling: the view shows whole rows only, and
+        // Up / Down move 70% of them (at least one), rounded to whole rows.
+        readonly property bool gridMode: root.docView === "grid"
+        readonly property int perRow: gridMode ? 3 : 1
+        readonly property real viewWidth: width - (paging ? pager.width + 2 * mm : 0)
+        readonly property real gap: 3 * mm
+        readonly property real rowHeight: gridMode ? ((viewWidth - 2 * gap) / 3) * 4 / 3 + 16 * mm + gap : 15 * mm
+        readonly property int rows: Math.ceil(selected.count / perRow)
+        readonly property int visibleRows: Math.max(1, Math.floor((height + (gridMode ? gap : 0)) / rowHeight))
+        readonly property int step: Math.max(1, Math.round(visibleRows * 0.7))
+        readonly property int lastFirst: Math.max(0, rows - visibleRows)
+        readonly property bool paging: rows > visibleRows
+        property int firstRow: 0
 
-        Flickable {
-            id: docGrid
-            visible: root.docView === "grid"
-            anchors.fill: parent
-            anchors.rightMargin: docBar.width + 1 * mm
+        function go(row) { firstRow = Math.max(0, Math.min(lastFirst, row)); }
+        onGridModeChanged: firstRow = 0
+
+        Item {
+            id: viewport
+            width: docs.viewWidth
+            height: docs.visibleRows * docs.rowHeight - (docs.gridMode ? docs.gap : 0)
             clip: true
-            contentHeight: flow.height
-            boundsBehavior: Flickable.StopAtBounds
+
+            Column {
+                visible: !docs.gridMode
+                y: -docs.firstRow * docs.rowHeight
+                width: parent.width
+                Repeater {
+                    model: selected
+                    DocRow {
+                        width: viewport.width
+                        mm: root.mm
+                        name: model.name
+                        folder: model.folder
+                        page: model.page
+                        details: model.details
+                        thumb: model.cover
+                        kind: model.kind
+                        showThumb: root.thumbnails
+                        onTapped: root.openDocument(model.docId, model.page)
+                    }
+                }
+            }
+
             Flow {
-                id: flow
-                width: docGrid.width
-                spacing: 3 * mm
+                visible: docs.gridMode
+                y: -docs.firstRow * docs.rowHeight
+                width: parent.width
+                spacing: docs.gap
                 Repeater {
                     model: selected
                     Tile {
-                        width: (flow.width - 2 * 3 * mm) / 3
+                        width: (viewport.width - 2 * docs.gap) / 3
+                        height: docs.rowHeight - docs.gap
                         mm: root.mm
                         name: model.name
                         details: model.details
@@ -460,13 +477,21 @@ Rectangle {
             }
         }
 
-        ScrollBar {
-            id: docBar
+        PageButtons {
+            id: pager
+            visible: docs.paging
             mm: root.mm
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
             anchors.right: parent.right
-            target: root.docView === "grid" ? docGrid : docList
+            anchors.top: parent.top
+            height: viewport.height
+            atStart: docs.firstRow === 0
+            atEnd: docs.firstRow >= docs.lastFirst
+            position: (docs.firstRow * docs.perRow + 1) + "–" +
+                      Math.min(selected.count, (docs.firstRow + docs.visibleRows) * docs.perRow) + "\nof " + selected.count
+            onGoTop: docs.go(0)
+            onGoUp: docs.go(docs.firstRow - docs.step)
+            onGoDown: docs.go(docs.firstRow + docs.step)
+            onGoEnd: docs.go(docs.lastFirst)
         }
 
         Text {
