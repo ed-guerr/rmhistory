@@ -1,11 +1,11 @@
 #!/bin/sh
 # Stop and remove the service. The history log is kept unless purging.
-systemctl disable --now rm-history-recorder.service 2>/dev/null
+systemctl disable --now rmhistory-recorder.service 2>/dev/null
 /home/root/.vellum/bin/mount-rw
-rm -f /etc/systemd/system/rm-history-recorder.service
+rm -f /etc/systemd/system/rmhistory-recorder.service
 systemctl daemon-reload
 /home/root/.vellum/bin/mount-restore
 if [ "$VELLUM_PURGE" = "1" ]; then
-	rm -rf /home/root/.local/share/rm-history
+	rm -rf /home/root/.local/share/rmhistory
 fi
 exit 0

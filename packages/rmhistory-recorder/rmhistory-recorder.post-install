@@ -1,6 +1,6 @@
 #!/bin/sh
 # The root filesystem is read-only: mount-rw lets the service file persist.
 /home/root/.vellum/bin/mount-rw
-/home/root/.vellum/hooks/post-os-upgrade/rm-history-recorder
+/home/root/.vellum/hooks/post-os-upgrade/rmhistory-recorder
 /home/root/.vellum/bin/mount-restore
 exit 0

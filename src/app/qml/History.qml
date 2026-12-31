@@ -16,8 +16,8 @@ Rectangle {
     readonly property real mm: width / 91.8
     readonly property real margin: 4 * mm
     readonly property string dataDir: "/home/root/.local/share/remarkable/xochitl"
-    readonly property string logFile: "/home/root/.local/share/rm-history/log.jsonl"
-    readonly property string configDir: "/home/root/.config/rm-history"
+    readonly property string logFile: "/home/root/.local/share/rmhistory/log.jsonl"
+    readonly property string configDir: "/home/root/.config/rmhistory"
     readonly property double dayMs: 86400000
 
     property var counts: ({})

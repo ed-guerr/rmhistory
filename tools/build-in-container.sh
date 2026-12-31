@@ -7,17 +7,17 @@ PKGREL=${1:-0}
 : "${PACKAGER:?set PACKAGER to \"Name <email>\" (deploy uses your git identity)}"
 
 mkdir -p /root/.abuild /out
-if [ ! -f /keys/rm-history.rsa ]; then
-	openssl genrsa -out /keys/rm-history.rsa 4096 2>/dev/null
-	openssl rsa -in /keys/rm-history.rsa -pubout -out /keys/rm-history.rsa.pub 2>/dev/null
-	chmod 600 /keys/rm-history.rsa
+if [ ! -f /keys/rmhistory.rsa ]; then
+	openssl genrsa -out /keys/rmhistory.rsa 4096 2>/dev/null
+	openssl rsa -in /keys/rmhistory.rsa -pubout -out /keys/rmhistory.rsa.pub 2>/dev/null
+	chmod 600 /keys/rmhistory.rsa
 fi
 cat >/root/.abuild/abuild.conf <<EOF
 PACKAGER="$PACKAGER"
-PACKAGER_PRIVKEY="/keys/rm-history.rsa"
+PACKAGER_PRIVKEY="/keys/rmhistory.rsa"
 REPODEST=/build/repo
 EOF
-cp /keys/rm-history.rsa.pub /etc/apk/keys/
+cp /keys/rmhistory.rsa.pub /etc/apk/keys/
 
 # QML syntax errors stop the build. (Imports only the tablet has, like
 # net.asivery.*, are reported as warnings and ignored.)

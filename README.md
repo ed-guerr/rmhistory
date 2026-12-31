@@ -1,4 +1,4 @@
-# rm-history
+# rmhistory
 
 A History view for the reMarkable Paper Pro Move: which documents you opened
 each day, shown under a week strip or a month calendar. Tap a document to
@@ -40,13 +40,13 @@ Two Vellum packages:
 
 | Package | What it does |
 |---|---|
-| `rm-history-recorder` | A background service that notes when documents are opened, read and edited. Works on any reMarkable version. |
-| `rm-history` | The History app, the dock button, and the bridge that opens a document at a page. Built for one reMarkable version: 3.29.x now. |
+| `rmhistory-recorder` | A background service that notes when documents are opened, read and edited. Works on any reMarkable version. |
+| `rmhistory` | The History app, the dock button, and the bridge that opens a document at a page. Built for one reMarkable version: 3.29.x now. |
 
 ### The recorder
 
 `src/recorder/recorder.sh` is a BusyBox shell and awk script, run by the
-systemd service `rm-history-recorder`. Every 15 seconds (`RM_HISTORY_INTERVAL`)
+systemd service `rmhistory-recorder`. Every 15 seconds (`RMHISTORY_INTERVAL`)
 it reads the reMarkable's own document files, in
 `/home/root/.local/share/remarkable/xochitl`, and never changes them:
 
@@ -57,7 +57,7 @@ it reads the reMarkable's own document files, in
   When one of these files changes, that's an edit.
 
 It appends one JSON line per event to
-`/home/root/.local/share/rm-history/log.jsonl`:
+`/home/root/.local/share/rmhistory/log.jsonl`:
 
 ```
 {"t":…,"ev":"open","id":"…","lo":…,"lm":…,"p":32,"name":"…","parent":"…"}
@@ -78,7 +78,7 @@ previous state lives in `state.tsv`, next to the log.
 ### The History app
 
 An AppLoad app (`src/app/`): QML compiled into `resources.rcc`, installed to
-`/home/root/xovi/exthome/appload/rm-history/`. When it opens, it reads the
+`/home/root/xovi/exthome/appload/rmhistory/`. When it opens, it reads the
 log, the metadata, each document's `.content` and the thumbnail lists through
 qt-command-executor.
 
@@ -95,7 +95,7 @@ test it:
 
 ### The dock button and the bridge
 
-`src/bridge/rmHistory.qmd` is a qmldiff mod, loaded by qt-resource-rebuilder,
+`src/bridge/rmhistory.qmd` is a qmldiff mod, loaded by qt-resource-rebuilder,
 that changes two of the reMarkable's own screens:
 
 - **The library's dock** (`CreateMenu.qml`) gets a clock button, which
@@ -108,7 +108,7 @@ that changes two of the reMarkable's own screens:
 qmldiff refers to the reMarkable's code by hashed names, and those differ
 between versions. The repo keeps the readable form. `tools/qmd.py` hashes it
 at build time with the table from the tablet (`/home/root/xovi/hashtab`).
-That's why `rm-history` declares `remarkable-os>=3.29.1.0 remarkable-os<3.30`,
+That's why `rmhistory` declares `remarkable-os>=3.29.1.0 remarkable-os<3.30`,
 and why each new reMarkable version needs the bridge checked and the range
 raised.
 
@@ -116,7 +116,7 @@ raised.
 
 A software update wipes `/etc`, including the recorder's service file. The
 recorder package installs `enable-service.sh` as a Vellum hook,
-`/home/root/.vellum/hooks/post-os-upgrade/rm-history-recorder`. After an
+`/home/root/.vellum/hooks/post-os-upgrade/rmhistory-recorder`. After an
 update, running `vellum reenable` (which you need anyway for xovi and the
 other mods) puts the service back and starts it. The install and upgrade
 scripts run the same file.
@@ -136,7 +136,7 @@ What `deploy` does:
 3. Builds the packages in Docker: Alpine's `abuild`, image
    `tools/builder/Dockerfile`, script `tools/build-in-container.sh`. The script
    checks the QML for syntax errors and compiles `resources.rcc`.
-4. Signs the packages with a key kept in `~/Library/Caches/rm-history/keys/`
+4. Signs the packages with a key kept in `~/Library/Caches/rmhistory/keys/`
    (made on first use, never in the repo), names your git identity as their
    maintainer,
    and adds that public key to the tablet's Vellum keys the first time.
@@ -151,7 +151,7 @@ upgrades.
 
 ## Settings
 
-All settings live in `/home/root/.config/rm-history/` on the tablet. The app
+All settings live in `/home/root/.config/rmhistory/` on the tablet. The app
 writes them itself, except `no-thumbnails`.
 
 | File | Meaning |
@@ -164,8 +164,8 @@ writes them itself, except `no-thumbnails`.
 ## Remove
 
 ```
-vellum del rm-history rm-history-recorder     # keeps the history log and settings
-vellum purge rm-history rm-history-recorder   # deletes them too
+vellum del rmhistory rmhistory-recorder     # keeps the history log and settings
+vellum purge rmhistory rmhistory-recorder   # deletes them too
 ```
 
 ## License
@@ -174,7 +174,7 @@ MIT. See `LICENSE`.
 
 ## Privacy
 
-The log stays on the tablet, in `/home/root/.local/share/rm-history/`. It
+The log stays on the tablet, in `/home/root/.local/share/rmhistory/`. It
 holds document names, folders, times and page numbers, never page contents.
 Nothing is sent anywhere.
 
@@ -194,11 +194,11 @@ Nothing is sent anywhere.
   reMarkable's icons don't exist off the tablet, so the drawn stand-ins show.
 
   ```
-  docker run --rm -v "$PWD":/repo:ro -v /tmp/out:/out -e OUT=/out rm-history-builder sh /repo/tests/preview/run.sh
+  docker run --rm -v "$PWD":/repo:ro -v /tmp/out:/out -e OUT=/out rmhistory-builder sh /repo/tests/preview/run.sh
   ```
 
 - The recorder can be tried in a `busybox` container against made-up metadata
-  with `RM_HISTORY_DATA`, `RM_HISTORY_DIR` and `recorder.sh --once`.
+  with `RMHISTORY_DATA`, `RMHISTORY_DIR` and `recorder.sh --once`.
 
 ### Layout
 
@@ -206,7 +206,7 @@ Nothing is sent anywhere.
 |---|---|
 | `src/recorder/` | recorder script, systemd unit, the enable/after-update hook |
 | `src/app/` | the History app: `qml/History.qml` (screen), `History.js` (logic), `DocRow`, `Tile`, `PageButtons`, `Segmented`, `Icon` |
-| `src/bridge/rmHistory.qmd` | the bridge and dock button, readable form |
+| `src/bridge/rmhistory.qmd` | the bridge and dock button, readable form |
 | `packages/` | package recipes (APKBUILD) and install scripts |
 | `tools/` | build container, in-container build script, `qmd.py` |
 | `tests/` | tests and the screen preview |
@@ -221,7 +221,7 @@ Nothing is sent anywhere.
   starts with what it found at install (`seen`) and notes everything after.
 - **One reMarkable version at a time.** A new version needs the bridge
   re-hashed and checked, and the version range raised. Until then,
-  `rm-history` won't install there. The recorder keeps working.
+  `rmhistory` won't install there. The recorder keeps working.
 - **The dock is crowded** with dock-buttons installed. Making the button's
   place configurable is a possible next step.
 
@@ -247,12 +247,12 @@ Not done yet. What's left:
 - **Bridges are published hashed**, one file per reMarkable version: 14 of 14
   sampled, including dock-buttons, which keeps them as `3.29/dockButtons.qmd`.
   So the repo should commit the hashed output of `tools/qmd.py` for each
-  supported version (e.g. `bridge/3.29/rmHistory.qmd`) next to the readable
+  supported version (e.g. `bridge/3.29/rmhistory.qmd`) next to the readable
   source. Saver is the one exception seen: it publishes readable code.
 - **Apps with a bridge** put the bridge in a subpackage with the OS range, so
   the app itself installs on any version (reTaskable `-capture`, Saver
-  `-capture`). History could be `rm-history` (app + recorder) plus
-  `rm-history-bridge` (3.29 only).
+  `-capture`). History could be `rmhistory` (app + recorder) plus
+  `rmhistory-bridge` (3.29 only).
 - **Services** (standalone-rm-sync, entware) keep their files in
   `/home/root/.vellum/share/<package>/`, and put their install, upgrade and
   remove steps, plus `postosupgrade()`, in the VELBUILD itself. They skip the

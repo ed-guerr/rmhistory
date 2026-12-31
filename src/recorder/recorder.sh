@@ -1,11 +1,11 @@
 #!/bin/sh
-# rm-history recorder: every few seconds, compare each document's metadata
+# rmhistory recorder: every few seconds, compare each document's metadata
 # (last opened, last modified, page) with what was seen before, and append
 # a line to the log when something changed. Reads xochitl's files only.
 
-DATA=${RM_HISTORY_DATA:-/home/root/.local/share/remarkable/xochitl}
-DIR=${RM_HISTORY_DIR:-/home/root/.local/share/rm-history}
-INTERVAL=${RM_HISTORY_INTERVAL:-15}
+DATA=${RMHISTORY_DATA:-/home/root/.local/share/remarkable/xochitl}
+DIR=${RMHISTORY_DIR:-/home/root/.local/share/rmhistory}
+INTERVAL=${RMHISTORY_INTERVAL:-15}
 LOG=$DIR/log.jsonl
 STATE=$DIR/state.tsv
 

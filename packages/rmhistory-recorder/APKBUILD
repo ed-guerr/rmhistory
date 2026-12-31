@@ -1,5 +1,5 @@
 # Maintainer: (filled in at build time from your git identity)
-pkgname=rm-history-recorder
+pkgname=rmhistory-recorder
 pkgver=0.1.0
 pkgrel=0
 pkgdesc="Notes which documents are opened each day, for the History view"
@@ -9,13 +9,13 @@ license="MIT"
 depends="mount-utils"
 install="$pkgname.post-install $pkgname.post-upgrade $pkgname.pre-deinstall"
 options="!check !fhs"
-source="recorder.sh rm-history-recorder.service enable-service.sh"
+source="recorder.sh rmhistory-recorder.service enable-service.sh"
 
 package() {
-	install -Dm755 "$srcdir"/recorder.sh "$pkgdir"/home/root/rm-history/recorder.sh
-	install -Dm644 "$srcdir"/rm-history-recorder.service \
-		"$pkgdir"/home/root/rm-history/rm-history-recorder.service
+	install -Dm755 "$srcdir"/recorder.sh "$pkgdir"/home/root/rmhistory/recorder.sh
+	install -Dm644 "$srcdir"/rmhistory-recorder.service \
+		"$pkgdir"/home/root/rmhistory/rmhistory-recorder.service
 	# Run by "vellum reenable" after a reMarkable update, which wipes /etc.
 	install -Dm755 "$srcdir"/enable-service.sh \
-		"$pkgdir"/home/root/.vellum/hooks/post-os-upgrade/rm-history-recorder
+		"$pkgdir"/home/root/.vellum/hooks/post-os-upgrade/rmhistory-recorder
 }

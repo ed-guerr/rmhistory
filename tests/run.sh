@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 node tests/history.test.js
-docker run --rm -v "$PWD":/repo:ro rm-history-builder sh -c '
+docker run --rm -v "$PWD":/repo:ro rmhistory-builder sh -c '
 	cd /repo/tests/preview &&
 	QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH=/repo/tests/preview \
 	/usr/lib/qt6/bin/qmltestrunner -input tst_swipe.qml 2>&1 |

@@ -12,8 +12,8 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 HOST=${RM_HOST:-root@10.11.99.1}
-CACHE=${RM_HISTORY_CACHE:-$HOME/Library/Caches/rm-history}
-IMAGE=rm-history-builder
+CACHE=${RMHISTORY_CACHE:-$HOME/Library/Caches/rmhistory}
+IMAGE=rmhistory-builder
 DIST=$HERE/dist
 BUILD_ONLY=0
 RESTART=1
@@ -69,22 +69,22 @@ docker run --rm \
 
 step "install"
 KEYS=/home/root/.vellum/etc/apk/keys
-if ! ssh_ "test -f $KEYS/rm-history.rsa.pub"; then
-	scp -q "$CACHE/keys/rm-history.rsa.pub" "$HOST:$KEYS/rm-history.rsa.pub"
+if ! ssh_ "test -f $KEYS/rmhistory.rsa.pub"; then
+	scp -q "$CACHE/keys/rmhistory.rsa.pub" "$HOST:$KEYS/rmhistory.rsa.pub"
 	echo "signing key added to the Move"
 fi
-ssh_ "mkdir -p /home/root/rm-history-deploy && rm -f /home/root/rm-history-deploy/*.apk"
-scp -q "$DIST"/*.apk "$HOST:/home/root/rm-history-deploy/"
+ssh_ "mkdir -p /home/root/rmhistory-deploy && rm -f /home/root/rmhistory-deploy/*.apk"
+scp -q "$DIST"/*.apk "$HOST:/home/root/rmhistory-deploy/"
 # The recorder first: the view depends on it.
-PKGS=$(cd "$DIST" && ls rm-history-recorder-*.apk; ls *.apk | grep -v '^rm-history-recorder-' || true)
+PKGS=$(cd "$DIST" && ls rmhistory-recorder-*.apk; ls *.apk | grep -v '^rmhistory-recorder-' || true)
 for apk in $PKGS; do
-	ssh_ "/home/root/.vellum/bin/vellum add /home/root/rm-history-deploy/$apk" | grep -v '^OK:' || true
+	ssh_ "/home/root/.vellum/bin/vellum add /home/root/rmhistory-deploy/$apk" | grep -v '^OK:' || true
 done
-ssh_ "/home/root/.vellum/bin/vellum list --installed" | grep '^rm-history' || true
+ssh_ "/home/root/.vellum/bin/vellum list --installed" | grep '^rmhistory' || true
 
 # Restart only when the view's files changed since the last deploy.
 VIEW_SUM=$(cat "$CACHE"/bridge/*.qmd "$HERE"/src/app/manifest.json "$HERE"/src/app/qml/* "$HERE"/src/app/application.qrc 2>/dev/null | shasum | cut -c1-16)
-if [ "$RESTART" = 1 ] && [ "$VIEW_SUM" != "$(cat "$CACHE/view.sum" 2>/dev/null)" ] && ls "$DIST"/rm-history-[0-9]*.apk >/dev/null 2>&1; then
+if [ "$RESTART" = 1 ] && [ "$VIEW_SUM" != "$(cat "$CACHE/view.sum" 2>/dev/null)" ] && ls "$DIST"/rmhistory-[0-9]*.apk >/dev/null 2>&1; then
 	step "restart interface"
 	ssh_ "/home/root/xovi/start >/dev/null 2>&1"   # re-applies xovi's drop-in, then restarts xochitl
 	echo "$VIEW_SUM" >"$CACHE/view.sum"

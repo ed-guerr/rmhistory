@@ -1,5 +1,5 @@
 {
-    "id": "rm-history",
+    "id": "rmhistory",
     "name": "History",
     "loadsBackend": false,
     "entry": "/qml/History.qml",

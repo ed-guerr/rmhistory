@@ -1,5 +1,5 @@
 # Maintainer: (filled in at build time from your git identity)
-pkgname=rm-history
+pkgname=rmhistory
 pkgver=0.1.0
 pkgrel=0
 pkgdesc="History: which documents you opened each day, with a calendar; tap to reopen at your page"
@@ -7,17 +7,17 @@ url="https://vellum.delivery"
 arch="noarch"
 license="MIT"
 # The bridge mod is built for one reMarkable version.
-depends="rm-history-recorder appload qt-command-executor xovi-message-broker qt-resource-rebuilder
+depends="rmhistory-recorder appload qt-command-executor xovi-message-broker qt-resource-rebuilder
 	remarkable-os>=3.29.1.0 remarkable-os<3.30 !rm1 !rm2"
 install="$pkgname.pre-deinstall"
 options="!check !fhs"
-source="resources.rcc manifest.json icon.png rmHistory.qmd"
+source="resources.rcc manifest.json icon.png rmhistory.qmd"
 
 package() {
-	local app="$pkgdir"/home/root/xovi/exthome/appload/rm-history
+	local app="$pkgdir"/home/root/xovi/exthome/appload/rmhistory
 	install -Dm644 "$srcdir"/resources.rcc "$app"/resources.rcc
 	install -Dm644 "$srcdir"/manifest.json "$app"/manifest.json
 	install -Dm644 "$srcdir"/icon.png "$app"/icon.png
-	install -Dm644 "$srcdir"/rmHistory.qmd \
-		"$pkgdir"/home/root/xovi/exthome/qt-resource-rebuilder/rmHistory.qmd
+	install -Dm644 "$srcdir"/rmhistory.qmd \
+		"$pkgdir"/home/root/xovi/exthome/qt-resource-rebuilder/rmhistory.qmd
 }

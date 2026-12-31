@@ -1,4 +1,4 @@
-; rm-history bridge for reMarkable 3.29.1
+; rmhistory bridge for reMarkable 3.29.1
 ; - a History button in the library's dock, which opens the History app (AppLoad)
 ; - opens a document at a given page when the app asks, over xovi-message-broker:
 ;     echo 'urmHistoryOpen:<document id>,<page index>' > /run/xovi-mb
@@ -42,7 +42,7 @@ AFFECT [[/qml/device/view/navigator/Navigator.qml]]
 	TRAVERSE [[FocusScope]]#[[root]] > [[HomeScreen.CreateMenu]]#[[createMenu]]
 		LOCATE AFTER ALL
 		INSERT {
-			onRmHistoryClicked: { AppLoadLauncher.launchApplication("rm-history", [], {}, false) }
+			onRmHistoryClicked: { AppLoadLauncher.launchApplication("rmhistory", [], {}, false) }
 		}
 	END TRAVERSE
 
