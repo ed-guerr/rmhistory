@@ -264,6 +264,6 @@ Not done yet. What's left:
   with `!rm1 !rm2` for Paper Pro family only. `donateurl` is optional.
 - **No overlap**: nothing in Vellum logs opened documents per day. Nearest
   are nav-history (page back/forward) and four-finger-swipe-for-last-doc.
-- **Untested**: History has only run on the Move. `!rm1 !rm2` would also
-  offer it on the Paper Pro and Paper Pure. Either test there or exclude
-  them (`!rmpp !rmppure`) at first.
+- **Devices**: History has only run on the Move so far. Plan: `!rm1 !rm2
+  !rmppure`, i.e. the Move and the Paper Pro, with a test on a Paper Pro
+  before the PR. The Paper Pure stays excluded until someone tests it.
