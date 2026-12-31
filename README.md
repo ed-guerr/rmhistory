@@ -229,11 +229,41 @@ Nothing is sent anywhere.
 
 Not done yet. What's left:
 
-- **A public repo.** The code is MIT-licensed (`LICENSE`).
-- **VELBUILD recipes** in place of the APKBUILDs, with Vellum's fields
-  (`upstream_author`, `category`, a real `url`), sources pinned to a commit,
-  and the QML compiled in their build.
+- **A public repo**, with a tagged release (`v0.1.0`). Vellum's recipes fetch
+  a tag's tarball, or files pinned to a commit.
+- **VELBUILD recipes** in place of the APKBUILDs (plan below).
 - **A PR opened by you, described in your own words.** Vellum closes PRs and
   comments that read as AI-written, and doesn't accept assistant co-author
   trailers. One package per PR (the recorder first), then test from their
   testing repo before `/ready-for-review`.
+
+### How other Vellum packages do it (checked 30 Dec 2026)
+
+- **About 20 AppLoad apps** are in Vellum already. Plain-QML apps (reTaskable,
+  Saver) compile `resources.rcc` in Vellum's build: image
+  `ghcr.io/toltec-dev/rust:v4.0` or `base:v4.0`, `apt-get install
+  qt6-base-dev`, then `rcc --binary`. Every package that uses an image is
+  arch-specific, so History would say `arch="aarch64"` rather than `noarch`.
+- **Bridges are published hashed**, one file per reMarkable version: 14 of 14
+  sampled, including dock-buttons, which keeps them as `3.29/dockButtons.qmd`.
+  So the repo should commit the hashed output of `tools/qmd.py` for each
+  supported version (e.g. `bridge/3.29/rmHistory.qmd`) next to the readable
+  source. Saver is the one exception seen: it publishes readable code.
+- **Apps with a bridge** put the bridge in a subpackage with the OS range, so
+  the app itself installs on any version (reTaskable `-capture`, Saver
+  `-capture`). History could be `rm-history` (app + recorder) plus
+  `rm-history-bridge` (3.29 only).
+- **Services** (standalone-rm-sync, entware) keep their files in
+  `/home/root/.vellum/share/<package>/`, and put their install, upgrade and
+  remove steps, plus `postosupgrade()`, in the VELBUILD itself. They skip the
+  systemd steps when `SKIP_SYSTEMD_HANDLING=1`. vbuild turns `postosupgrade()`
+  into the hook file, so the recorder's hand-installed hook becomes that
+  function.
+- **Fields everyone sets**: `maintainer`, `upstream_author`, `category` (most
+  use `ui`, `utilities` or `apps`), `url`, `readmeurl`, `license`, `depends`
+  with `!rm1 !rm2` for Paper Pro family only. `donateurl` is optional.
+- **No overlap**: nothing in Vellum logs opened documents per day. Nearest
+  are nav-history (page back/forward) and four-finger-swipe-for-last-doc.
+- **Untested**: History has only run on the Move. `!rm1 !rm2` would also
+  offer it on the Paper Pro and Paper Pure. Either test there or exclude
+  them (`!rmpp !rmppure`) at first.
