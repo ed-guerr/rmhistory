@@ -1,6 +1,6 @@
 maintainer="ed <edguerrero859@gmail.com>"
 pkgname=rmhistory
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=0
 upstream_author="ed-guerr"
 category="utilities"

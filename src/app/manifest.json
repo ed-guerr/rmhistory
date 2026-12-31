@@ -3,7 +3,7 @@
     "name": "History",
     "loadsBackend": false,
     "entry": "/qml/History.qml",
-    "supportsScaling": false,
+    "supportsScaling": true,
     "canHaveMultipleFrontends": false,
     "aspectRatio": "auto"
 }

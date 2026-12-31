@@ -4,7 +4,7 @@
 # scripts here are the ones vbuild generates from the VELBUILD (systemdunits
 # and postdeinstall): keep them in step with it.
 pkgname=rmhistory
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=0
 pkgdesc="Day-by-day history of opened documents, with a calendar; tap one to reopen it at your page"
 url="https://github.com/ed-guerr/rmhistory"
