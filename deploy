@@ -78,6 +78,13 @@ if ! ssh_ "test -f $KEYS/rmhistory.rsa.pub"; then
 fi
 ssh_ "mkdir -p /home/root/rmhistory-deploy && rm -f /home/root/rmhistory-deploy/*.apk"
 scp -q "$DIST"/*.apk "$HOST:/home/root/rmhistory-deploy/"
+# Before 0.1.0's release the recorder was its own package. Swap it out once;
+# removing keeps the history log and settings.
+if ssh_ "/home/root/.vellum/bin/vellum list --installed" | grep -q '^rmhistory-recorder'; then
+	ssh_ "/home/root/.vellum/bin/vellum del rmhistory rmhistory-recorder" | grep -v '^OK:' | tail -n 1 || true
+	ssh_ "rm -rf /home/root/rmhistory /home/root/rmhistory-migration-backup"
+	echo "replaced the old rmhistory-recorder package"
+fi
 # One transaction, so the bridge and the app it depends on arrive together.
 PKGS=$(cd "$DIST" && ls *.apk | sed 's#^#/home/root/rmhistory-deploy/#' | tr '\n' ' ')
 ssh_ "/home/root/.vellum/bin/vellum add $PKGS" | grep -v '^OK:' || true
