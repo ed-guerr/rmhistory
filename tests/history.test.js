@@ -20,12 +20,13 @@ assert.strictEqual(docs.doc2.visibleName, "Report", "trailing comma tolerated");
 
 const log = [
   { t: t0 + 1 * MIN, ev: "open", id: "doc1", lo: t0, lm: t0 - 1000, p: 3, name: "Q1 planning" },
-  { t: t0 + 20 * MIN, ev: "change", id: "doc1", lo: t0, lm: t0 + 19 * MIN, p: 7 },
-  { t: t0 + 30 * MIN, ev: "open", id: "doc2", lo: t0 + 29 * MIN, lm: t0 + 29 * MIN, p: 0 },
+  { t: t0 + 10 * MIN, ev: "change", id: "doc1", lo: t0, lm: t0 + 10 * MIN, p: 6 },   // lastModified alone: not an edit
+  { t: t0 + 19 * MIN, ev: "edit", id: "doc1", lo: t0, lm: t0 + 19 * MIN, p: 7 },
+  { t: t0 + 30 * MIN, ev: "open", id: "doc2", lo: t0 + 29 * MIN, lm: t0 + 29 * MIN + 9000, p: 0 },  // touched 9 s after opening
   { t: t0 + 40 * MIN, ev: "open", id: "gone", lo: t0 + 39 * MIN, lm: 0, p: 0 },
 ].map(JSON.stringify).join("\n") + "\n{half-written";
 const events = H.parseLog(log);
-assert.strictEqual(events.length, 4, "broken line skipped");
+assert.strictEqual(events.length, 5, "broken line skipped");
 
 const list = H.sessions(events, docs, t0 + 60 * MIN);
 assert.deepStrictEqual(list.map(s => s.id), ["doc2", "doc1"], "newest first, trashed left out");

@@ -13,7 +13,8 @@ function answer(script) {
   if (script.indexOf("log.jsonl") >= 0) {
     return opens.map(function (o) {
       var lo = at(o[1], o[2], o[3]);
-      return JSON.stringify({ t: lo + 60000, ev: "open", id: o[0], lo: lo, lm: o[5] ? lo + o[5] * 60000 : lo - 1000, p: o[4] });
+      var open = JSON.stringify({ t: lo + 60000, ev: "open", id: o[0], lo: lo, lm: lo + 9000, p: o[4] });
+      return o[5] ? open + "\n" + JSON.stringify({ t: lo + o[5] * 60000, ev: "edit", id: o[0], lo: lo, lm: lo + o[5] * 60000, p: o[4] }) : open;
     }).join("\n") + "\n";
   }
   if (script.indexOf("*.metadata") >= 0) {

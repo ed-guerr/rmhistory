@@ -5,9 +5,9 @@
 
 var DAY_MS = 24 * 60 * 60 * 1000;
 
-// "Edited" means the document changed more than this long after it was
-// opened: opening alone also touches lastModified.
-var EDIT_GRACE_MS = 5000;
+// "Edited" comes from the recorder's "edit" entries: a page's ink file
+// (.rm: strokes, typed text, highlights) changed. lastModified is not used:
+// the tablet moves it seconds after any open, reading included.
 
 function parseLog(text) {
     var events = [];
@@ -62,7 +62,7 @@ function sessions(events, docs, now) {
         }
         s.page = e.p;
         if (e.ev === "page") s.lastTurn = Math.max(s.lastTurn, e.t);
-        if (e.lm > e.lo + EDIT_GRACE_MS) s.lastChange = Math.max(s.lastChange, e.lm);
+        if (e.ev === "edit") s.lastChange = Math.max(s.lastChange, e.t);
         if (e.name) s.name = e.name;
     }
     order.sort(function (a, b) { return b.opened - a.opened; });

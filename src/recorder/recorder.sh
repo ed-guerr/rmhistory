@@ -16,7 +16,14 @@ poll() {
 	set -- "$DATA"/*.metadata
 	[ -e "$1" ] || return 0
 	now=$(date +%s)000
-	awk -F'"' -v now="$now" -v statef="$STATE" -v newstate="$STATE.new" -v logf="$LOG" '
+	# Edits: page files (<id>/<page>.rm hold ink, typed text and highlights)
+	# that changed since the last poll, whose time is the state file's.
+	edited=""
+	if [ -s "$STATE" ]; then
+		edited=$(find "$DATA" -name '*.rm' -newer "$STATE" 2>/dev/null |
+			sed -n 's#.*/\([0-9a-f-]\{36\}\)/[^/]*$#\1#p' | sort -u | tr '\n' ' ')
+	fi
+	awk -F'"' -v now="$now" -v statef="$STATE" -v newstate="$STATE.new" -v logf="$LOG" -v edited="$edited" '
 	function flush(   ev, lo_, lm_, pg_) {
 		if (id == "") return
 		if (t_type == "DocumentType" && !t_del && t_parent != "trash") {
@@ -32,10 +39,15 @@ poll() {
 			if (ev != "")
 				printf "{\"t\":%s,\"ev\":\"%s\",\"id\":\"%s\",\"lo\":%s,\"lm\":%s,\"p\":%s,\"name\":\"%s\",\"parent\":\"%s\"}\n", \
 					now, ev, id, lo_, lm_, pg_, t_name, t_parent >> logf
+			if (id in ed)
+				printf "{\"t\":%s,\"ev\":\"edit\",\"id\":\"%s\",\"lo\":%s,\"lm\":%s,\"p\":%s,\"name\":\"%s\",\"parent\":\"%s\"}\n", \
+					now, id, lo_, lm_, pg_, t_name, t_parent >> logf
 		}
 		id = ""
 	}
 	BEGIN {
+		n = split(edited, e_, " ")
+		for (i = 1; i <= n; i++) ed[e_[i]] = 1
 		while ((getline line < statef) > 0) {
 			split(line, a, "\t"); lo[a[1]] = a[2]; lm[a[1]] = a[3]; pg[a[1]] = a[4]
 		}

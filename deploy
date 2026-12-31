@@ -81,7 +81,7 @@ done
 ssh_ "/home/root/.vellum/bin/vellum list --installed" | grep '^rm-history' || true
 
 # Restart only when the view's files changed since the last deploy.
-VIEW_SUM=$(cat "$CACHE"/bridge/*.qmd "$HERE"/src/app/manifest.json "$HERE"/src/app/qml/*.qml 2>/dev/null | shasum | cut -c1-16)
+VIEW_SUM=$(cat "$CACHE"/bridge/*.qmd "$HERE"/src/app/manifest.json "$HERE"/src/app/qml/* "$HERE"/src/app/application.qrc 2>/dev/null | shasum | cut -c1-16)
 if [ "$RESTART" = 1 ] && [ "$VIEW_SUM" != "$(cat "$CACHE/view.sum" 2>/dev/null)" ] && ls "$DIST"/rm-history-[0-9]*.apk >/dev/null 2>&1; then
 	step "restart interface"
 	ssh_ "/home/root/xovi/start >/dev/null 2>&1"   # re-applies xovi's drop-in, then restarts xochitl
