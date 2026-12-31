@@ -11,7 +11,7 @@ Item {
     property string kind          // shown when there is no picture: PDF, EPUB, Notebook
     signal tapped
 
-    height: thumbBox.height + 13 * mm
+    height: thumbBox.height + 16 * mm
 
     Rectangle {
         id: thumbBox
@@ -61,6 +61,8 @@ Item {
         text: tile.details
         font.pixelSize: 2.4 * tile.mm
         color: "#707070"
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
         elide: Text.ElideRight
     }
     MouseArea { anchors.fill: parent; onClicked: tile.tapped() }

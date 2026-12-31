@@ -89,6 +89,36 @@ function sessions(events, docs, now) {
     return out;
 }
 
+// One entry per document per day: the latest open's time and page, how many
+// times it was opened, the total time, and edited if any open edited it.
+function oncePerDay(list) {
+    var byKey = {};
+    var out = [];
+    for (var i = 0; i < list.length; i++) {          // newest first
+        var e = list[i];
+        var key = dayKey(e.opened) + "/" + e.id;
+        var m = byKey[key];
+        if (!m) {
+            m = byKey[key] = {};
+            for (var k in e) m[k] = e[k];
+            m.opens = 1;
+            out.push(m);
+        } else {
+            m.opens += 1;
+            m.minutes += e.minutes;
+            m.edited = m.edited || e.edited;
+        }
+    }
+    return out;
+}
+
+// which: "all", "read" (opened, not changed) or "edited".
+function onlyKind(list, which) {
+    if (which !== "read" && which !== "edited") return list;
+    var want = which === "edited";
+    return list.filter(function (e) { return !!e.edited === want; });
+}
+
 function dayKey(ms) {
     var d = new Date(ms);
     return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
@@ -114,9 +144,10 @@ var WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"
 var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
               "August", "September", "October", "November", "December"];
 
-function dayTitle(ms, now) {
+function dayTitle(ms, now, short) {
     var d = new Date(ms);
-    var label = WEEKDAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()].substring(0, 3);
+    var weekday = WEEKDAYS[d.getDay()];
+    var label = (short ? weekday.substring(0, 3) : weekday) + " " + d.getDate() + " " + MONTHS[d.getMonth()].substring(0, 3);
     var day = startOfDay(ms);
     if (day === startOfDay(now)) return "Today · " + label;
     if (day === startOfDay(startOfDay(now) - 1)) return "Yesterday · " + label;
@@ -131,8 +162,9 @@ function clock(ms) {
 
 function details(entry) {
     var parts = [clock(entry.opened)];
+    if (entry.opens > 1) parts.push(entry.opens + " opens");
     if (entry.minutes >= 1) parts.push(entry.minutes + " min");
-    if (entry.edited) parts.push("edited");
+    parts.push(entry.edited ? "edited" : "read");
     return parts.join("  ·  ");
 }
 
@@ -192,6 +224,6 @@ function fileType(content) {
 if (typeof module !== "undefined") {
     module.exports = { parseLog: parseLog, parseLibrary: parseLibrary, sessions: sessions,
         dayKey: dayKey, countsByDay: countsByDay, dayTitle: dayTitle, details: details,
-        coverFor: coverFor, parseThumbLists: parseThumbLists, fileType: fileType,
+        oncePerDay: oncePerDay, onlyKind: onlyKind, coverFor: coverFor, parseThumbLists: parseThumbLists, fileType: fileType,
         folderPath: folderPath, startOfDay: startOfDay };
 }

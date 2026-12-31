@@ -26,7 +26,10 @@ Rectangle {
     property string docView: "list"      // list | grid
     property double selectedDay: H.startOfDay(Date.now())
     property bool thumbnails: true
+    property string grouping: "once"     // once (each document once a day) | every (every open)
+    property string kindFilter: "all"    // all | read | edited
     property var all: []                 // every open, newest first, with cover and kind
+    property var shown: []               // all, grouped and filtered as chosen
 
     CommandExecutor { id: cmd }
 
@@ -41,8 +44,13 @@ Rectangle {
     function load() {
         now = Date.now();
         thumbnails = sh("test -f " + configDir + "/no-thumbnails && echo no").trim() !== "no";
-        const saved = sh("cat " + configDir + "/doc-view 2>/dev/null").trim();
-        if (saved === "grid" || saved === "list") docView = saved;
+        const saved = sh("cat " + configDir + "/doc-view " + configDir + "/grouping " + configDir + "/filter 2>/dev/null").split("\n");
+        for (const v of saved) {
+            const w = v.trim();
+            if (w === "grid" || w === "list") docView = w;
+            if (w === "once" || w === "every") grouping = w;
+            if (w === "all" || w === "read" || w === "edited") kindFilter = w;
+        }
 
         const docs = H.parseLibrary(sh("cd " + dataDir + " && for f in *.metadata; do echo \"@@${f%.metadata}\"; cat \"$f\"; echo; done"));
         const list = H.sessions(H.parseLog(sh("cat " + logFile + " 2>/dev/null")), docs, now);
@@ -59,15 +67,24 @@ Rectangle {
             }
         }
         all = list;
-        counts = H.countsByDay(list);
+        refilter();
+    }
+
+    function refilter() {
+        shown = H.onlyKind(grouping === "once" ? H.oncePerDay(all) : all, kindFilter);
+        counts = H.countsByDay(shown);
         showDay(selectedDay);
+    }
+
+    function setting(file, value) {
+        sh("mkdir -p " + configDir + " && echo " + value + " > " + configDir + "/" + file);
     }
 
     function showDay(dayStart) {
         selectedDay = H.startOfDay(dayStart);
         selected.clear();
         const key = H.dayKey(selectedDay);
-        for (const e of all) {
+        for (const e of shown) {
             if (H.dayKey(e.opened) !== key) continue;
             selected.append({ docId: e.id, name: e.name, folder: e.folder, page: e.page,
                               details: H.details(e), cover: e.cover || "", kind: e.kind || "" });
@@ -76,10 +93,9 @@ Rectangle {
         docGrid.contentY = 0;
     }
 
-    function setDocView(v) {
-        docView = v;
-        sh("mkdir -p " + configDir + " && echo " + v + " > " + configDir + "/doc-view");
-    }
+    function setDocView(v) { docView = v; setting("doc-view", v); }
+    function setGrouping(v) { grouping = v; setting("grouping", v); refilter(); }
+    function setKindFilter(v) { kindFilter = v; setting("filter", v); refilter(); }
 
     function openDocument(docId, page) {
         sh("echo 'urmHistoryOpen:" + docId + "," + page + "' > /run/xovi-mb");
@@ -326,13 +342,20 @@ Rectangle {
         height: 10 * mm
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: H.dayTitle(root.selectedDay, root.now) +
-                  (selected.count ? "  ·  " + selected.count + (selected.count === 1 ? " open" : " opens") : "")
+            anchors.left: parent.left
+            anchors.right: viewButtons.left
+            anchors.rightMargin: 2 * mm
+            elide: Text.ElideRight
+            text: H.dayTitle(root.selectedDay, root.now, true) +
+                  (selected.count ? "  ·  " + selected.count +
+                   (root.grouping === "once" ? (selected.count === 1 ? " document" : " documents")
+                                             : (selected.count === 1 ? " open" : " opens")) : "")
             font.pixelSize: 3.2 * mm
             font.bold: true
             color: "#505050"
         }
         Row {
+            id: viewButtons
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: 1 * mm
@@ -352,8 +375,36 @@ Rectangle {
     }
 
     Item {
-        id: docs
+        id: filters
         anchors.top: dayHeader.bottom
+        x: margin
+        width: parent.width - 2 * margin
+        height: 8 * mm
+        Segmented {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            mm: root.mm
+            buttonHeight: 5.5
+            fontSize: 2.5
+            options: [["all", "All", 10], ["read", "Read", 11], ["edited", "Edited", 13]]
+            value: root.kindFilter
+            onPicked: (v) => root.setKindFilter(v)
+        }
+        Segmented {
+            anchors.right: parent.right
+            anchors.top: parent.top
+            mm: root.mm
+            buttonHeight: 5.5
+            fontSize: 2.5
+            options: [["once", "Once", 11], ["every", "Every open", 19]]
+            value: root.grouping
+            onPicked: (v) => root.setGrouping(v)
+        }
+    }
+
+    Item {
+        id: docs
+        anchors.top: filters.bottom
         anchors.bottom: parent.bottom
         anchors.bottomMargin: margin
         x: margin
@@ -424,7 +475,10 @@ Rectangle {
             width: parent.width * 0.8
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: root.all.length ? "Nothing opened on this day." : "Nothing recorded yet.\nOpen a document, then come back here."
+            text: !root.all.length ? "Nothing recorded yet.\nOpen a document, then come back here."
+                  : root.kindFilter === "read" ? "Nothing only read on this day."
+                  : root.kindFilter === "edited" ? "Nothing edited on this day."
+                  : "Nothing opened on this day."
             font.pixelSize: 3.4 * mm
             color: "#707070"
         }

@@ -41,6 +41,24 @@ const now = new Date(2026, 11, 30, 10, 0).getTime();
 assert.ok(H.dayTitle(t0, now).startsWith("Yesterday · Tuesday 29 Dec"));
 assert.ok(H.dayTitle(now, now).startsWith("Today"));
 assert.strictEqual(H.details(q1), "9:00  ·  19 min  ·  edited");
+assert.strictEqual(H.details(list[0]), "9:29  ·  read");
+
+// Once per day: three opens of one document become one entry.
+const again = [
+  { id: "a", opened: t0 + 120 * MIN, page: 9, minutes: 5, edited: false, name: "A" },
+  { id: "b", opened: t0 + 90 * MIN, page: 1, minutes: 0, edited: false, name: "B" },
+  { id: "a", opened: t0 + 60 * MIN, page: 4, minutes: 10, edited: true, name: "A" },
+  { id: "a", opened: t0 - 20 * 60 * MIN, page: 2, minutes: 3, edited: false, name: "A" },  // the day before
+];
+const once = H.oncePerDay(again);
+assert.deepStrictEqual(once.map(e => [e.id, e.opens]), [["a", 2], ["b", 1], ["a", 1]]);
+assert.strictEqual(once[0].page, 9, "latest open's page");
+assert.strictEqual(once[0].minutes, 15, "times added up");
+assert.strictEqual(once[0].edited, true, "edited if any open edited");
+assert.ok(H.details(once[0]).includes("2 opens"));
+assert.deepStrictEqual(H.onlyKind(once, "edited").map(e => e.id), ["a"]);
+assert.deepStrictEqual(H.onlyKind(once, "read").map(e => e.id), ["b", "a"]);
+assert.strictEqual(H.onlyKind(once, "all").length, 3);
 assert.deepStrictEqual(H.countsByDay(list), { 20261229: 2 });
 
 // Covers: the library's rule, newer and older page-list formats, fallbacks.

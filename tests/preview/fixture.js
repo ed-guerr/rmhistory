@@ -7,7 +7,7 @@ var docs = [
   ["d3", "Daily Tech 2026-12-30", "f3", "pdf"], ["d4", "Rama King review round 3", "f4", "pdf"],
   ["d5", "Journal December", "f5", "pdf"], ["d6", "Sketches", "", "notebook"], ["d7", "Meeting notes", "f1", "notebook"]];
 var folders = [["f1", "Work"], ["f2", "Books"], ["f3", "Papers"], ["f4", "Models"], ["f5", "Journal"]];
-var opens = [["d1", 0, 10, 12, 7, 25], ["d3", 0, 8, 40, 1, 0], ["d5", 0, 7, 5, 29, 12], ["d7", 0, 6, 30, 2, 0],
+var opens = [["d2", 0, 11, 40, 141, 0], ["d1", 0, 10, 12, 7, 25], ["d2", 0, 9, 50, 140, 0], ["d3", 0, 8, 40, 1, 0], ["d5", 0, 7, 5, 29, 12], ["d7", 0, 6, 30, 2, 0],
   ["d2", 1, 21, 30, 139, 0], ["d4", 1, 14, 2, 3, 18], ["d6", 2, 16, 45, 14, 32], ["d1", 3, 9, 15, 4, 40]];
 function answer(script) {
   if (script.indexOf("log.jsonl") >= 0) {
