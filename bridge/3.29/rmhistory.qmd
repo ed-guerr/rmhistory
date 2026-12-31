@@ -1,0 +1,68 @@
+; rmhistory bridge for reMarkable 3.29.1
+; - a History button in the library's dock, which opens the History app (AppLoad)
+; - opens a document at a given page when the app asks, over xovi-message-broker:
+;     echo 'urmHistoryOpen:<document id>,<page index>' > /run/xovi-mb
+; Written in readable form; tools/qmd.py hashes the bracketed names for the device.
+; The dock button follows the pattern of alefaraci's dockButtons.qmd (GPL-3.0-only).
+; SPDX-License-Identifier: GPL-3.0-only
+
+AFFECT [[13636194074538366841]]
+	TRAVERSE [[6502786168]]#[[6504254477]]
+		LOCATE BEFORE ALL
+		INSERT {
+			signal rmHistoryClicked
+		}
+
+		TRAVERSE [[254501108490678590]]#[[16596251247453125840]] > [[254501558939456351]]#[[6391657810197849963]]
+			LOCATE AFTER ALL
+			INSERT {
+				Action {
+					id: rmHistoryButton
+					Layout.alignment: Qt.AlignHCenter
+					Layout.fillHeight: true
+					Layout.minimumWidth: height
+
+					currentView: root.view
+					popupOverlay: root.popupOverlay
+					createMenu: root
+					supportedViews: ["myfiles", "filter", "notebook-filter"]
+					onActionClicked: root.rmHistoryClicked()
+					visible: rmHistoryButton.supportedViews.includes(root.view)
+					iconSource: "qrc:/ark/icons/clock"
+				}
+			}
+		END TRAVERSE
+	END TRAVERSE
+END AFFECT
+
+AFFECT [[8850026134298937527]]
+	IMPORT net.asivery.XoviMessageBroker [[180923.180921]]
+	IMPORT net.asivery.AppLoad [[180922.180921]]
+
+	TRAVERSE [[8397993708429497603]]#[[6504254477]] > [[8398086935686413746.8397858752669353458]]#[[8399343920170215954]]
+		LOCATE AFTER ALL
+		INSERT {
+			onRmHistoryClicked: { AppLoadLauncher.launchApplication("rmhistory", [], {}, false) }
+		}
+	END TRAVERSE
+
+	TRAVERSE [[8397993708429497603]]#[[6504254477]]
+		LOCATE AFTER ALL
+		INSERT {
+			XoviMessageBroker {
+				id: rmHistoryBroker
+				listeningFor: ["rmHistoryOpen"]
+
+				function onSignalReceived(sgn, message) {
+					const comma = message.lastIndexOf(",");
+					const docId = comma < 0 ? message : message.substring(0, comma);
+					const page = comma < 0 ? -1 : parseInt(message.substring(comma + 1));
+					if (!docId) return "error: no document";
+					if (page >= 0) LibraryController.setLastOpenedPage(docId, page);
+					root.explorer.open(docId);
+					return "ok";
+				}
+			}
+		}
+	END TRAVERSE
+END AFFECT

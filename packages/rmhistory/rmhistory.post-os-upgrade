@@ -1,0 +1,7 @@
+#!/bin/sh
+
+if [ "$SKIP_SYSTEMD_HANDLING" != "1" ]; then
+    cp /home/root/.vellum/share/rmhistory/rmhistory-recorder.service /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable --now rmhistory-recorder.service
+fi

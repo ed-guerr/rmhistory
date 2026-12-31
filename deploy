@@ -28,7 +28,7 @@ done
 ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=5 "$HOST" "$@"; }
 step() { printf '\n== %s\n' "$*"; }
 
-mkdir -p "$CACHE/keys" "$CACHE/bridge" "$DIST"
+mkdir -p "$CACHE/keys" "$DIST"
 
 # The bridge mod is written against one reMarkable version: names inside it
 # are hashed with that version's table, copied from the device.
@@ -45,10 +45,13 @@ else
 fi
 
 step "build"
-rm -f "$CACHE"/bridge/*.qmd
+# The hashed bridge is committed per reMarkable version (bridge/3.29/...):
+# Vellum's recipe installs it from there. git shows when it changes.
+BRIDGE="$HERE/bridge/$(echo "$OSVER" | cut -d. -f1-2)"
+mkdir -p "$BRIDGE"
 if ls "$HERE"/src/bridge/*.qmd >/dev/null 2>&1; then
 	for f in "$HERE"/src/bridge/*.qmd; do
-		python3 "$HERE/tools/qmd.py" "$CACHE/hashtab-$OSVER" "$f" >"$CACHE/bridge/$(basename "$f")"
+		python3 "$HERE/tools/qmd.py" "$CACHE/hashtab-$OSVER" "$f" >"$BRIDGE/$(basename "$f")"
 	done
 fi
 if ! docker build -q -t "$IMAGE" "$HERE/tools/builder" >"$CACHE/docker-build.log" 2>&1; then
@@ -62,7 +65,7 @@ rm -f "$DIST"/*.apk
 # The packages' maintainer is whoever builds them: your git identity.
 PACKAGER="$(git -C "$HERE" config user.name) <$(git -C "$HERE" config user.email)>"
 docker run --rm \
-	-v "$HERE":/repo:ro -v "$CACHE/keys":/keys -v "$CACHE/bridge":/build/bridge:ro -v "$DIST":/out \
+	-v "$HERE":/repo:ro -v "$CACHE/keys":/keys -v "$BRIDGE":/build/bridge:ro -v "$DIST":/out \
 	-e OSVER="$OSVER" -e PACKAGER="$PACKAGER" "$IMAGE" sh /repo/tools/build-in-container.sh "$REL"
 
 [ "$BUILD_ONLY" = 1 ] && exit 0
@@ -75,16 +78,14 @@ if ! ssh_ "test -f $KEYS/rmhistory.rsa.pub"; then
 fi
 ssh_ "mkdir -p /home/root/rmhistory-deploy && rm -f /home/root/rmhistory-deploy/*.apk"
 scp -q "$DIST"/*.apk "$HOST:/home/root/rmhistory-deploy/"
-# The recorder first: the view depends on it.
-PKGS=$(cd "$DIST" && ls rmhistory-recorder-*.apk; ls *.apk | grep -v '^rmhistory-recorder-' || true)
-for apk in $PKGS; do
-	ssh_ "/home/root/.vellum/bin/vellum add /home/root/rmhistory-deploy/$apk" | grep -v '^OK:' || true
-done
+# One transaction, so the bridge and the app it depends on arrive together.
+PKGS=$(cd "$DIST" && ls *.apk | sed 's#^#/home/root/rmhistory-deploy/#' | tr '\n' ' ')
+ssh_ "/home/root/.vellum/bin/vellum add $PKGS" | grep -v '^OK:' || true
 ssh_ "/home/root/.vellum/bin/vellum list --installed" | grep '^rmhistory' || true
 
 # Restart only when the view's files changed since the last deploy.
-VIEW_SUM=$(cat "$CACHE"/bridge/*.qmd "$HERE"/src/app/manifest.json "$HERE"/src/app/qml/* "$HERE"/src/app/application.qrc 2>/dev/null | shasum | cut -c1-16)
-if [ "$RESTART" = 1 ] && [ "$VIEW_SUM" != "$(cat "$CACHE/view.sum" 2>/dev/null)" ] && ls "$DIST"/rmhistory-[0-9]*.apk >/dev/null 2>&1; then
+VIEW_SUM=$(cat "$BRIDGE"/*.qmd "$HERE"/src/app/manifest.json "$HERE"/src/app/qml/* "$HERE"/src/app/application.qrc 2>/dev/null | shasum | cut -c1-16)
+if [ "$RESTART" = 1 ] && [ "$VIEW_SUM" != "$(cat "$CACHE/view.sum" 2>/dev/null)" ] && ls "$DIST"/rmhistory-bridge-*.apk >/dev/null 2>&1; then
 	step "restart interface"
 	ssh_ "/home/root/xovi/start >/dev/null 2>&1"   # re-applies xovi's drop-in, then restarts xochitl
 	echo "$VIEW_SUM" >"$CACHE/view.sum"

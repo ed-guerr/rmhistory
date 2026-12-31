@@ -4,8 +4,15 @@ Two Vellum packages:
 
 | Package | What it does |
 |---|---|
-| `rmhistory-recorder` | A background service that notes when documents are opened, read and edited. Works on any reMarkable version. |
-| `rmhistory` | The History app, the dock button, and the bridge that opens a document at a page. Built for one reMarkable version: 3.29.x now. |
+| `rmhistory` | The History app, and the recorder: a background service that notes when documents are opened, read and edited. Works on any reMarkable version. |
+| `rmhistory-bridge` | The dock button, and the bridge that opens a document at a page. Built for one reMarkable version: 3.29.x now. |
+
+Keeping the bridge separate means that after a reMarkable update, the
+recorder keeps logging while the bridge waits for an update of its own.
+
+The release recipe is `vellum/VELBUILD`. `packages/rmhistory/APKBUILD` builds
+the same packages for `./deploy`, using the install scripts vbuild generates
+from the VELBUILD.
 
 ## The recorder
 
@@ -79,11 +86,11 @@ raised.
 ## Surviving reMarkable updates
 
 A software update wipes `/etc`, including the recorder's service file. The
-recorder package installs `enable-service.sh` as a Vellum hook,
-`/home/root/.vellum/hooks/post-os-upgrade/rmhistory-recorder`. After an
-update, running `vellum reenable` (which you need anyway for xovi and the
-other mods) puts the service back and starts it. The install and upgrade
-scripts run the same file.
+recipe lists the service in `systemdunits`, so vbuild keeps the unit in
+`/home/root/.vellum/share/rmhistory/` and installs a hook,
+`/home/root/.vellum/hooks/post-os-upgrade/rmhistory`. After an update,
+running `vellum reenable` (which you need anyway for xovi and the other mods)
+puts the service back and starts it.
 
 ## Building and deploying
 

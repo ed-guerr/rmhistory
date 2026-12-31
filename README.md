@@ -49,8 +49,8 @@ grey boxes instead of page thumbnails, create
 ## Remove
 
 ```
-vellum del rmhistory rmhistory-recorder     # keeps your history and settings
-vellum purge rmhistory rmhistory-recorder   # deletes them too
+vellum del rmhistory rmhistory-bridge     # keeps your history and settings
+vellum purge rmhistory rmhistory-bridge   # deletes them too
 ```
 
 ## Privacy
@@ -69,7 +69,9 @@ folders, times and page numbers, never page contents. It stays on the tablet.
 | `src/recorder/` | the recorder: notes opens, page turns and edits |
 | `src/app/` | the History app (QML); data logic in `qml/History.js` |
 | `src/bridge/` | the dock button and the open-at-page bridge |
-| `packages/` | package recipes |
+| `vellum/` | the Vellum recipe (VELBUILD) |
+| `packages/` | the same packages for `./deploy` |
+| `bridge/` | the bridge, hashed for each reMarkable version |
 | `tools/` | build container and `qmd.py` (hashes the bridge for a reMarkable version) |
 | `tests/` | tests, and a screen preview with made-up documents |
 

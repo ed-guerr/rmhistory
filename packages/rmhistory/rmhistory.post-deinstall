@@ -1,0 +1,7 @@
+#!/bin/sh
+postdeinstall() {
+if [ "$VELLUM_PURGE" = "1" ]; then
+    rm -rf /home/root/.local/share/rmhistory /home/root/.config/rmhistory;
+fi
+}
+postdeinstall "$@"

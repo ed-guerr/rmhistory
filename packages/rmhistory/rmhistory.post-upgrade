@@ -1,0 +1,9 @@
+#!/bin/sh
+
+if [ "$SKIP_SYSTEMD_HANDLING" != "1" ]; then
+    /home/root/.vellum/bin/mount-rw
+    cp /home/root/.vellum/share/rmhistory/rmhistory-recorder.service /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl try-reload-or-restart rmhistory-recorder.service
+    /home/root/.vellum/bin/mount-restore
+fi

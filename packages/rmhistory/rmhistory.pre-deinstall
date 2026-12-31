@@ -1,6 +1,9 @@
 #!/bin/sh
-# History's own settings (list or grid, filters) are kept unless purging.
-if [ "$VELLUM_PURGE" = "1" ]; then
-	rm -rf /home/root/.config/rmhistory
+
+if [ "$SKIP_SYSTEMD_HANDLING" != "1" ]; then
+    /home/root/.vellum/bin/mount-rw
+    systemctl disable --now rmhistory-recorder.service
+    rm -f /etc/systemd/system/rmhistory-recorder.service
+    systemctl daemon-reload
+    /home/root/.vellum/bin/mount-restore
 fi
-exit 0

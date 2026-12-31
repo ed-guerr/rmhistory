@@ -1,23 +1,41 @@
 # Maintainer: (filled in at build time from your git identity)
+#
+# Development build of what vellum/VELBUILD ships, for ./deploy. The install
+# scripts here are the ones vbuild generates from the VELBUILD (systemdunits
+# and postdeinstall): keep them in step with it.
 pkgname=rmhistory
 pkgver=0.1.0
 pkgrel=0
-pkgdesc="History: which documents you opened each day, with a calendar; tap to reopen at your page"
-url="https://vellum.delivery"
+pkgdesc="Day-by-day history of opened documents, with a calendar; tap one to reopen it at your page"
+url="https://github.com/ed-guerr/rmhistory"
 arch="noarch"
 license="MIT"
-# The bridge mod is built for one reMarkable version.
-depends="rmhistory-recorder appload qt-command-executor xovi-message-broker qt-resource-rebuilder
-	remarkable-os>=3.29.1.0 remarkable-os<3.30 !rm1 !rm2"
-install="$pkgname.pre-deinstall"
+depends="appload qt-command-executor mount-utils !rm1 !rm2 !rmppure"
+subpackages="$pkgname-bridge:bridge"
+install="$pkgname.post-install $pkgname.post-upgrade $pkgname.pre-deinstall $pkgname.post-deinstall"
 options="!check !fhs"
-source="resources.rcc manifest.json icon.png rmhistory.qmd"
+source="resources.rcc manifest.json icon.png recorder.sh rmhistory-recorder.service
+	rmhistory.qmd rmhistory.post-os-upgrade"
 
 package() {
 	local app="$pkgdir"/home/root/xovi/exthome/appload/rmhistory
+	local share="$pkgdir"/home/root/.vellum/share/rmhistory
 	install -Dm644 "$srcdir"/resources.rcc "$app"/resources.rcc
 	install -Dm644 "$srcdir"/manifest.json "$app"/manifest.json
 	install -Dm644 "$srcdir"/icon.png "$app"/icon.png
-	install -Dm644 "$srcdir"/rmhistory.qmd \
-		"$pkgdir"/home/root/xovi/exthome/qt-resource-rebuilder/rmhistory.qmd
+	install -Dm755 "$srcdir"/recorder.sh "$share"/recorder.sh
+	# vbuild's systemdunits: the unit kept in share/, and a hook that
+	# "vellum reenable" runs after a reMarkable update to put it back.
+	install -Dm644 "$srcdir"/rmhistory-recorder.service "$share"/rmhistory-recorder.service
+	install -Dm755 "$srcdir"/rmhistory.post-os-upgrade \
+		"$pkgdir"/home/root/.vellum/hooks/post-os-upgrade/rmhistory
+}
+
+bridge() {
+	pkgdesc="Dock button and open-at-page bridge for rmhistory"
+	depends="rmhistory=$pkgver-r$pkgrel qt-resource-rebuilder xovi-message-broker
+		remarkable-os>=3.29.1 remarkable-os<3.30"
+	mkdir -p "$subpkgdir"/home/root/xovi/exthome/qt-resource-rebuilder
+	install -m644 "$srcdir"/rmhistory.qmd \
+		"$subpkgdir"/home/root/xovi/exthome/qt-resource-rebuilder/rmhistory.qmd
 }

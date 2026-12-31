@@ -4,7 +4,7 @@ After=multi-user.target
 
 [Service]
 Type=simple
-ExecStart=/home/root/rmhistory/recorder.sh
+ExecStart=/home/root/.vellum/share/rmhistory/recorder.sh
 Restart=always
 RestartSec=10
 Nice=10

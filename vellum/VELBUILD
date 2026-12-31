@@ -1,0 +1,60 @@
+maintainer="ed <edguerrero859@gmail.com>"
+pkgname=rmhistory
+pkgver=0.1.0
+pkgrel=0
+upstream_author="ed-guerr"
+category="utilities"
+pkgdesc="Day-by-day history of opened documents, with a calendar; tap one to reopen it at your page"
+url="https://github.com/$upstream_author/rmhistory"
+arch="aarch64"
+license="MIT"
+depends="appload qt-command-executor mount-utils !rm1 !rm2 !rmppure"
+subpackages="$pkgname-bridge:bridge"
+readmeurl="https://raw.githubusercontent.com/$upstream_author/rmhistory/v$pkgver/README.md"
+source="$pkgname-$pkgver.tar.gz::https://github.com/$upstream_author/rmhistory/archive/refs/tags/v$pkgver.tar.gz"
+builddir="$srcdir/rmhistory-$pkgver"
+systemdunits="rmhistory-$pkgver/src/recorder/rmhistory-recorder.service"
+image="ghcr.io/toltec-dev/base:v4.0"
+
+build() {
+	set -e
+	apt-get update
+	apt-get install -y --no-install-recommends qt6-base-dev
+	cd "$builddir"/src/app
+	/usr/lib/qt6/libexec/rcc --binary -o resources.rcc application.qrc
+}
+
+package() {
+	set -e
+	local app="$pkgdir"/home/root/xovi/exthome/appload/rmhistory
+	install -Dm644 "$builddir"/src/app/resources.rcc "$app"/resources.rcc
+	install -Dm644 "$builddir"/src/app/manifest.json "$app"/manifest.json
+	install -Dm644 "$builddir"/src/app/icon.png "$app"/icon.png
+	install -Dm755 "$builddir"/src/recorder/recorder.sh \
+		"$pkgdir"/home/root/.vellum/share/rmhistory/recorder.sh
+}
+
+postdeinstall() {
+	if [ "$VELLUM_PURGE" = "1" ]; then
+		rm -rf /home/root/.local/share/rmhistory /home/root/.config/rmhistory
+	fi
+}
+
+bridge() {
+	pkgdesc="Dock button and open-at-page bridge for rmhistory"
+	category="ui"
+	depends="
+	rmhistory=$pkgver-r$pkgrel
+	qt-resource-rebuilder
+	xovi-message-broker
+	remarkable-os>=3.29.1
+	remarkable-os<3.30
+	"
+
+	package() {
+		install -Dm644 "$builddir"/bridge/3.29/rmhistory.qmd \
+			"$subpkgdir"/home/root/xovi/exthome/qt-resource-rebuilder/rmhistory.qmd
+	}
+}
+
+sha512sums="SKIP"
