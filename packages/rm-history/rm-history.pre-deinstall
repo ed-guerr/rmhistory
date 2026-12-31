@@ -1,0 +1,6 @@
+#!/bin/sh
+# History's own settings (list or grid, filters) are kept unless purging.
+if [ "$VELLUM_PURGE" = "1" ]; then
+	rm -rf /home/root/.config/rm-history
+fi
+exit 0

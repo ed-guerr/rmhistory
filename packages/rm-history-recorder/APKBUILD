@@ -9,10 +9,13 @@ license="GPL-3.0-only"
 depends="mount-utils"
 install="$pkgname.post-install $pkgname.post-upgrade $pkgname.pre-deinstall"
 options="!check !fhs"
-source="recorder.sh rm-history-recorder.service"
+source="recorder.sh rm-history-recorder.service enable-service.sh"
 
 package() {
 	install -Dm755 "$srcdir"/recorder.sh "$pkgdir"/home/root/rm-history/recorder.sh
 	install -Dm644 "$srcdir"/rm-history-recorder.service \
 		"$pkgdir"/home/root/rm-history/rm-history-recorder.service
+	# Run by "vellum reenable" after a reMarkable update, which wipes /etc.
+	install -Dm755 "$srcdir"/enable-service.sh \
+		"$pkgdir"/home/root/.vellum/hooks/post-os-upgrade/rm-history-recorder
 }

@@ -1,9 +1,6 @@
 #!/bin/sh
-# Same as a fresh install: refresh the unit, then restart with the new script.
+# The root filesystem is read-only: mount-rw lets the service file persist.
 /home/root/.vellum/bin/mount-rw
-cp /home/root/rm-history/rm-history-recorder.service /etc/systemd/system/rm-history-recorder.service && chmod 644 /etc/systemd/system/rm-history-recorder.service
-systemctl daemon-reload
-systemctl enable rm-history-recorder.service
+/home/root/.vellum/hooks/post-os-upgrade/rm-history-recorder
 /home/root/.vellum/bin/mount-restore
-systemctl restart rm-history-recorder.service
 exit 0
