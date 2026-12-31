@@ -13,7 +13,13 @@ Rectangle {
     signal close
     function unloading() {}
 
-    readonly property real mm: width / 91.8
+    // Sized from the short side so things keep their size when the screen turns.
+    readonly property real mm: Math.min(width, height) / 91.8
+    // Turned sideways: the day picker on the left, the documents on the right.
+    readonly property bool landscape: width > height
+    readonly property real paneW: landscape ? Math.round(width * 0.45) : width
+    readonly property real rightX: landscape ? paneW : 0
+    readonly property real rightW: width - rightX
     readonly property real margin: 4 * mm
     readonly property string dataDir: "/home/root/.local/share/remarkable/xochitl"
     readonly property string logFile: "/home/root/.local/share/rmhistory/log.jsonl"
@@ -118,7 +124,7 @@ Rectangle {
         id: header
         x: margin
         y: margin
-        width: parent.width - 2 * margin
+        width: root.paneW - 2 * margin
         height: 10 * mm
 
         Row {
@@ -147,7 +153,7 @@ Rectangle {
         anchors.top: header.bottom
         anchors.topMargin: 3 * mm
         x: margin
-        width: parent.width - 2 * margin
+        width: root.paneW - 2 * margin
         height: visible ? 15 * mm : 0
 
         readonly property double monday: root.weekStart(root.selectedDay)
@@ -229,11 +235,12 @@ Rectangle {
     // ----------------------------------------------- month: the calendar
     Item {
         id: monthBar
+        objectName: "monthBar"
         visible: root.mode === "month"
         anchors.top: header.bottom
         anchors.topMargin: 3 * mm
         x: margin
-        width: parent.width - 2 * margin
+        width: root.paneW - 2 * margin
         height: visible ? monthTitle.height + weekdays.height + grid.height + 3 * mm : 0
 
         readonly property date first: {
@@ -243,6 +250,10 @@ Rectangle {
         readonly property int daysIn: new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
         readonly property int lead: (first.getDay() + 6) % 7
         readonly property int rows: Math.ceil((lead + daysIn) / 7)
+        // Landscape: shrink the day cells so the whole month fits the height.
+        readonly property real cellH: root.landscape
+            ? Math.min(10 * mm, (root.height - y - margin - monthTitle.height - weekdays.height - 6 * mm) / rows)
+            : 10 * mm
         readonly property bool thisMonth: first.getFullYear() === new Date(root.now).getFullYear() && first.getMonth() === new Date(root.now).getMonth()
 
         Item {
@@ -292,7 +303,7 @@ Rectangle {
                     readonly property int opens: inMonth ? (root.counts[H.dayKey(dayStart)] || 0) : 0
                     readonly property bool future: dayStart > H.startOfDay(root.now)
                     width: grid.width / 7
-                    height: 10 * mm
+                    height: monthBar.cellH
                     opacity: future ? 0.3 : 1
                     Rectangle {
                         anchors.fill: parent
@@ -310,7 +321,7 @@ Rectangle {
                     }
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 6.6 * mm
+                        y: monthBar.cellH - 3.4 * mm
                         spacing: 0.6 * mm
                         Repeater {
                             model: Math.min(opens, 4)
@@ -327,19 +338,18 @@ Rectangle {
     // ------------------------------------- the selected day's documents
     Rectangle {
         id: rule
-        anchors.top: root.mode === "day" ? weekBar.bottom : monthBar.bottom
-        anchors.topMargin: 1 * mm
-        x: margin
-        width: parent.width - 2 * margin
-        height: 1
+        x: root.landscape ? root.paneW : margin
+        y: root.landscape ? margin : (root.mode === "day" ? weekBar.y + weekBar.height : monthBar.y + monthBar.height) + 1 * mm
+        width: root.landscape ? 1 : parent.width - 2 * margin
+        height: root.landscape ? parent.height - 2 * margin : 1
         color: "#d9d9d9"
     }
 
     Item {
         id: dayHeader
-        anchors.top: rule.bottom
-        x: margin
-        width: parent.width - 2 * margin
+        x: root.rightX + margin
+        y: root.landscape ? margin : rule.y + 1
+        width: root.rightW - 2 * margin
         height: 10 * mm
         Text {
             anchors.verticalCenter: parent.verticalCenter
@@ -378,8 +388,8 @@ Rectangle {
     Item {
         id: filters
         anchors.top: dayHeader.bottom
-        x: margin
-        width: parent.width - 2 * margin
+        x: root.rightX + margin
+        width: root.rightW - 2 * margin
         height: 8 * mm
         Segmented {
             anchors.left: parent.left
@@ -409,8 +419,8 @@ Rectangle {
         anchors.top: filters.bottom
         anchors.bottom: parent.bottom
         anchors.bottomMargin: margin
-        x: margin
-        width: parent.width - 2 * margin
+        x: root.rightX + margin
+        width: root.rightW - 2 * margin
 
         // Paging instead of scrolling: the view shows whole rows only, and
         // Up / Down move 70% of them (at least one), rounded to whole rows.

@@ -2,7 +2,8 @@ import QtQuick 2.15
 import QtQuick.Window 2.15
 // Renders History at the Move's screen size to OUT (env), then quits.
 Window {
-    width: 954; height: 1696; visible: true
+    readonly property bool land: Qt.application.arguments.indexOf("land") >= 0
+    width: land ? 1696 : 954; height: land ? 954 : 1696; visible: true
     Loader {
         id: loader
         anchors.fill: parent
