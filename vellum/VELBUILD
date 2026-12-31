@@ -57,4 +57,5 @@ bridge() {
 	}
 }
 
-sha512sums="SKIP"
+sha512sums='1ebf776f689e178ade87c7f3e53aa7504f8229b73925c3ce02434940c2cd6f304a69945e78a83168a2c195e4ba89435c83a60d0d4b71e3819f6ca7f9bab017c7
+rmhistory-0.1.0.tar.gz'
