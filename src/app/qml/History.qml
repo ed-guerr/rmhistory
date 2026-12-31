@@ -405,6 +405,7 @@ Rectangle {
 
     Item {
         id: docs
+        objectName: "docs"
         anchors.top: filters.bottom
         anchors.bottom: parent.bottom
         anchors.bottomMargin: margin
@@ -435,6 +436,7 @@ Rectangle {
             clip: true
 
             Column {
+                id: rowsView
                 visible: !docs.gridMode
                 y: -docs.firstRow * docs.rowHeight
                 width: parent.width
@@ -456,6 +458,7 @@ Rectangle {
             }
 
             Flow {
+                id: tilesView
                 visible: docs.gridMode
                 y: -docs.firstRow * docs.rowHeight
                 width: parent.width
@@ -474,6 +477,25 @@ Rectangle {
                         onTapped: root.openDocument(model.docId, model.page)
                     }
                 }
+            }
+        }
+
+        MouseArea {
+            anchors.fill: viewport
+            property real startX
+            property real startY
+            onPressed: (m) => { startX = m.x; startY = m.y; }
+            onReleased: (m) => {
+                const dx = m.x - startX, dy = m.y - startY;
+                if (Math.abs(dy) > 8 * mm && Math.abs(dy) > Math.abs(dx)) {
+                    if (docs.paging) docs.go(docs.firstRow + (dy < 0 ? docs.step : -docs.step));
+                    return;
+                }
+                if (Math.abs(dx) > 4 * mm || Math.abs(dy) > 4 * mm) return;
+                const view = docs.gridMode ? tilesView : rowsView;
+                const p = mapToItem(view, m.x, m.y);
+                const item = view.childAt(p.x, p.y);
+                if (item && item.tapped) item.tapped();
             }
         }
 

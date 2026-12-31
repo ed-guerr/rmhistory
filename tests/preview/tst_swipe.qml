@@ -1,0 +1,54 @@
+import QtQuick 2.15
+import QtTest 1.15
+
+// Swipes page the day's documents; a tap still opens one.
+Item {
+    width: 954; height: 1696
+    Loader { id: loader; anchors.fill: parent; source: "../../src/app/qml/History.qml" }
+    SignalSpy { id: closed; target: loader.item; signalName: "close" }
+
+    TestCase {
+        name: "swipe"; when: windowShown
+        function findDocs(item) {
+            if (item.objectName === "docs") return item;
+            for (let i = 0; i < item.children.length; i++) {
+                const f = findDocs(item.children[i]); if (f) return f;
+            }
+            return null;
+        }
+        function init() {
+            wait(300);
+            loader.item.docView = "list";
+            findDocs(loader.item).go(0);
+            closed.clear();
+            wait(200);
+        }
+        function test_swipe() {
+            const docs = findDocs(loader.item);
+            verify(docs && docs.paging, "a long day pages");
+            const x = docs.x + 300, y = docs.y + 500;
+            compare(docs.firstRow, 0);
+            mouseDrag(loader.item, x, y, 0, -300);            // swipe up: next
+            compare(docs.firstRow, docs.step, "swipe up moves down");
+            mouseDrag(loader.item, x, y, 0, 300);             // swipe down: back
+            compare(docs.firstRow, 0, "swipe down moves up");
+            mouseDrag(loader.item, x, y, 0, 300);             // at the start: stays
+            compare(docs.firstRow, 0);
+            mouseDrag(loader.item, x, y, 300, -60);           // sideways: nothing
+            compare(docs.firstRow, 0);
+            compare(closed.count, 0, "no swipe opened a document");
+            mouseClick(loader.item, x, y);                    // tap opens
+            compare(closed.count, 1, "a tap opens the document");
+        }
+        function test_grid() {
+            loader.item.docView = "grid";
+            wait(300);
+            const docs = findDocs(loader.item);
+            const x = docs.x + 150, y = docs.y + 200;
+            mouseDrag(loader.item, x, y, 0, -300);
+            compare(docs.firstRow, docs.step, "grid: swipe up moves down");
+            mouseClick(loader.item, x, y);
+            compare(closed.count, 1, "grid: a tap opens the cover");
+        }
+    }
+}
